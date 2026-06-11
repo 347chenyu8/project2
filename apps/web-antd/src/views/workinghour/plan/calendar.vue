@@ -119,7 +119,7 @@
           </a-radio-group>
           <a-space wrap>
             <a-input v-model:value="backupLabel" style="width: 180px" placeholder="备份名称" />
-            <a-button type="primary" @click="saveBackup">保存备份</a-button>
+            <a-button type="primary" @click="saveBackup">保存</a-button>
             <a-button :disabled="!selectedBackupKey" @click="applyBackup">切换备份</a-button>
           </a-space>
         </div>
@@ -191,14 +191,25 @@ import {
   Textarea as ATextarea,
   message
 } from 'ant-design-vue';
-import { currentProjectId, currentProject, setCurrentProjectId } from '../utils/context';
-import { projectService, calendarService } from '../mockData';
+import {
+  applyProjectCalendarBackup,
+  getProjectCalendar,
+  saveProjectCalendarBackup,
+  saveProjectCalendarSpecial,
+} from '#/api/workinghour/calendar';
+import {
+  currentProject,
+  currentProjectId,
+  currentProjectList,
+  loadCurrentProjectList,
+  setCurrentProjectId,
+} from '../utils/context';
 
 const router = useRouter();
 
 const tempProjectId = ref<number | undefined>(undefined);
 const switchingProjectId = ref<number | undefined>(undefined);
-const projectList = ref<any[]>([]);
+const projectList = currentProjectList;
 
 // 日历状态
 const currentYear = ref(2026);
@@ -211,6 +222,7 @@ const importVisible = ref(false);
 const importJson = ref('');
 const exportVisible = ref(false);
 const exportJson = ref('');
+const currentSpecialDates = ref<Record<string, 'workday' | 'holiday' | 'weekend' | 'makeup'>>({});
 
 // 统计
 const stats = ref({
@@ -227,30 +239,30 @@ const firstDayOffset = computed(() => {
   return day === 0 ? 6 : day - 1;
 });
 
-function loadProjects() {
-  projectList.value = projectService.getProjects();
+async function loadProjects() {
+  await loadCurrentProjectList();
   if (currentProjectId.value) {
     switchingProjectId.value = currentProjectId.value;
   }
 }
 
-function confirmProject() {
+async function confirmProject() {
   if (tempProjectId.value) {
     setCurrentProjectId(tempProjectId.value);
     switchingProjectId.value = tempProjectId.value;
     message.success('已选择项目，日历载入成功');
-    loadMonthDays();
-    loadBackups();
+    await loadMonthDays();
+    await loadBackups();
   } else {
     message.warning('请先选择一个项目');
   }
 }
 
-function switchProject(val: any) {
+async function switchProject(val: any) {
   setCurrentProjectId(val);
   message.success('已切换项目上下文');
-  loadMonthDays();
-  loadBackups();
+  await loadMonthDays();
+  await loadBackups();
 }
 
 function clearContext() {
@@ -264,13 +276,15 @@ function goToMyProjects() {
 }
 
 // 载入当月的所有日期及它们的状态
-function loadMonthDays() {
+async function loadMonthDays() {
   if (!currentProjectId.value) return;
 
   const projId = currentProjectId.value;
   const daysInMonth = new Date(currentYear.value, currentMonth.value + 1, 0).getDate();
   const list = [];
-  const specials = calendarService.getSpecialDates()[projId] || {};
+  const calendar = await getProjectCalendar(projId);
+  currentSpecialDates.value = calendar.specialDates ? JSON.parse(calendar.specialDates) : {};
+  const specials = currentSpecialDates.value;
 
   let tc = 0, wc = 0, sec = 0, hc = 0, mc = 0;
 
@@ -316,9 +330,11 @@ function loadMonthDays() {
   };
 }
 
-function loadBackups() {
+async function loadBackups() {
   if (!currentProjectId.value) return;
-  backups.value = (calendarService.getBackups()[currentProjectId.value] || []).map((item) => ({
+  const calendar = await getProjectCalendar(currentProjectId.value);
+  const allBackups = calendar.backups ? JSON.parse(calendar.backups) : [];
+  backups.value = allBackups.map((item: any) => ({
     key: item.key,
     label: item.label,
   }));
@@ -338,7 +354,7 @@ function getDayLabel(type: string) {
 }
 
 // 点击日期循环切换状态
-function toggleDayType(day: any) {
+async function toggleDayType(day: any) {
   if (!currentProjectId.value) return;
 
   const types: ('workday' | 'weekend' | 'holiday' | 'makeup')[] = ['workday', 'weekend', 'holiday', 'makeup'];
@@ -349,64 +365,70 @@ function toggleDayType(day: any) {
 
   // 保存到 localStorage
   const projId = currentProjectId.value;
-  const specials = calendarService.getSpecialDates()[projId] || {};
+  const specials = { ...currentSpecialDates.value };
   specials[day.dateStr] = nextType;
-  calendarService.saveSpecialDates(projId, specials);
+  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
+  currentSpecialDates.value = specials;
 
   // 刷新统计
-  loadMonthDays();
+  await loadMonthDays();
 }
 
 // 设为全部工作日
-function setAllWorkday() {
+async function setAllWorkday() {
   if (!currentProjectId.value) return;
   const projId = currentProjectId.value;
-  const specials = calendarService.getSpecialDates()[projId] || {};
+  const specials = { ...currentSpecialDates.value };
 
   monthDays.value.forEach(day => {
     day.type = 'workday';
     specials[day.dateStr] = 'workday';
   });
 
-  calendarService.saveSpecialDates(projId, specials);
-  loadMonthDays();
+  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
+  currentSpecialDates.value = specials;
+  await loadMonthDays();
   message.success('当前月份已批量设为全部工作日');
 }
 
 // 恢复默认日历
-function resetCalendar() {
+async function resetCalendar() {
   if (!currentProjectId.value) return;
   const projId = currentProjectId.value;
-  const specials = calendarService.getSpecialDates()[projId] || {};
+  const specials = { ...currentSpecialDates.value };
 
   monthDays.value.forEach(day => {
     delete specials[day.dateStr];
   });
 
-  calendarService.saveSpecialDates(projId, specials);
-  loadMonthDays();
+  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
+  currentSpecialDates.value = specials;
+  await loadMonthDays();
   message.success('当前月份已恢复周末设置');
 }
 
-function saveBackup() {
+async function saveBackup() {
   if (!currentProjectId.value) return;
   const label = backupLabel.value || `备份${backups.value.length + 1}`;
-  const backupsResult = calendarService.saveBackup(currentProjectId.value, label, calendarService.getSpecialDates()[currentProjectId.value] || {});
-  backups.value = backupsResult.map((item) => ({ key: item.key, label: item.label }));
+  const result = await saveProjectCalendarBackup(
+    currentProjectId.value,
+    label,
+    JSON.stringify(currentSpecialDates.value),
+  );
+  const backupsResult = result.backups ? JSON.parse(result.backups) : [];
+  backups.value = backupsResult.map((item: any) => ({ key: item.key, label: item.label }));
   selectedBackupKey.value = backups.value[backups.value.length - 1]!.key;
   backupLabel.value = '';
   message.success('日历备份已保存');
 }
 
-function applyBackup() {
+async function applyBackup() {
   if (!currentProjectId.value || !selectedBackupKey.value) return;
-  const backup = calendarService.applyBackup(currentProjectId.value, selectedBackupKey.value);
-  if (!backup) {
-    message.warning('备份不存在');
-    return;
-  }
-  loadMonthDays();
-  message.success(`已切换到备份：${backup.label}`);
+  await applyProjectCalendarBackup(currentProjectId.value, selectedBackupKey.value);
+  await loadMonthDays();
+  await loadBackups();
+  const selected = backups.value.find(item => item.key === selectedBackupKey.value);
+  message.success(`已切换到备份：${selected?.label || ''}`);
 }
 
 function openImportModal() {
@@ -414,13 +436,13 @@ function openImportModal() {
   importVisible.value = true;
 }
 
-function handleImport() {
+async function handleImport() {
   if (!currentProjectId.value) return;
   try {
     const parsed = JSON.parse(importJson.value);
-    calendarService.saveSpecialDates(currentProjectId.value, parsed);
+    await saveProjectCalendarSpecial(currentProjectId.value, JSON.stringify(parsed));
     importVisible.value = false;
-    loadMonthDays();
+    await loadMonthDays();
     message.success('工作日历导入成功');
   } catch {
     message.error('导入失败，请检查 JSON 格式');
@@ -429,7 +451,7 @@ function handleImport() {
 
 function openExportModal() {
   if (!currentProjectId.value) return;
-  exportJson.value = JSON.stringify(calendarService.getSpecialDates()[currentProjectId.value] || {}, null, 2);
+  exportJson.value = JSON.stringify(currentSpecialDates.value || {}, null, 2);
   exportVisible.value = true;
 }
 
@@ -439,7 +461,7 @@ function copyExport() {
   message.success('工作日历已复制');
 }
 
-function changeMonth(delta: number) {
+async function changeMonth(delta: number) {
   let nextMonth = currentMonth.value + delta;
   let nextYear = currentYear.value;
   if (nextMonth < 0) {
@@ -451,7 +473,7 @@ function changeMonth(delta: number) {
   }
   currentMonth.value = nextMonth;
   currentYear.value = nextYear;
-  loadMonthDays();
+  await loadMonthDays();
 }
 
 onMounted(() => {

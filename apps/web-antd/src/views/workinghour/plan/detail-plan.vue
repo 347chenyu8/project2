@@ -52,13 +52,6 @@
           <a-form-item label="任务名称">
             <a-input v-model:value="queryParams.name" placeholder="模糊搜索" allow-clear />
           </a-form-item>
-          <a-form-item label="状态">
-            <a-select v-model:value="queryParams.status" style="width: 120px" placeholder="全部" allow-clear>
-              <a-select-option value="未开始">未开始</a-select-option>
-              <a-select-option value="进行中">进行中</a-select-option>
-              <a-select-option value="已完成">已完成</a-select-option>
-            </a-select>
-          </a-form-item>
           <a-form-item>
             <a-space>
               <a-button type="primary" @click="handleQuery">过滤</a-button>
@@ -121,11 +114,6 @@
                 <template v-else-if="column.key === 'action'">
                   <a-space>
                     <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-                    <a-button v-if="record.status !== '已完成'" type="link" size="small" @click="markComplete(record)">
-                      标为完成
-                    </a-button>
-                    <a-button size="small" type="text" @click="moveTask(record.id, 'up')">↑</a-button>
-                    <a-button size="small" type="text" @click="moveTask(record.id, 'down')">↓</a-button>
                     <a-popconfirm title="确定删除吗？" ok-text="是" cancel-text="否" @confirm="handleDelete(record.id)">
                       <a-button type="link" size="small" style="color: #ff4d4f;">删除</a-button>
                     </a-popconfirm>
@@ -172,8 +160,8 @@
         </a-form-item>
         <a-row :gutter="16">
           <a-col :span="8">
-            <a-form-item label="任务类别" required>
-              <a-select v-model:value="formModel.category" placeholder="选择类别">
+            <a-form-item label="任务类型" required>
+              <a-select v-model:value="formModel.category" placeholder="选择类型">
                 <a-select-option v-for="c in categories" :key="c.name" :value="c.name">
                   {{ c.name }}
                 </a-select-option>
@@ -281,12 +269,12 @@ const activeCollapseKeys = ref<string[]>([]);
 
 const columns = [
   { title: '序号', key: 'index', width: 70 },
-  { title: '任务名称', dataIndex: 'name', key: 'name' },
-  { title: '任务类别', dataIndex: 'category', key: 'category', width: 120 },
-  { title: '计划工时', dataIndex: 'estimatedHours', key: 'estimatedHours', width: 90 },
-  { title: '计划开始', dataIndex: 'planStart', key: 'planStart', width: 110 },
-  { title: '计划结束', dataIndex: 'planEnd', key: 'planEnd', width: 110 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
+  { title: '任务编码', dataIndex: 'code', key: 'code' },
+  { title: '任务标题', dataIndex: 'name', key: 'name' },
+  { title: '任务类型', dataIndex: 'category', key: 'category', width: 120 },
+  { title: '发布类型', dataIndex: 'publishType', key: 'publishType', width: 90 },
+  { title: '计划开始时间', dataIndex: 'planStart', key: 'planStart', width: 110 },
+  { title: '计划结束时间', dataIndex: 'planEnd', key: 'planEnd', width: 110 },
   { title: '操作', key: 'action', width: 220 }
 ];
 

@@ -119,6 +119,9 @@
                 </a-popconfirm>
               </a-space>
             </template>
+            <template v-else>
+              <span>{{ getCellText(record, column) }}</span>
+            </template>
           </template>
         </a-table>
       </a-card>
@@ -235,16 +238,31 @@ import {
   Popconfirm as APopconfirm,
   message
 } from 'ant-design-vue';
-import { currentProjectId, currentProject, setCurrentProjectId } from '../utils/context';
-import { projectService, milestoneService, calendarService, type Milestone } from '../mockData';
+import {
+  deleteMilestone,
+  exportMilestones as exportMilestoneApi,
+  getMilestoneList,
+  importMilestones,
+  saveMilestone,
+  type WorkinghourMilestoneApi,
+} from '#/api/workinghour/milestone';
+import { getProjectCalendar } from '#/api/workinghour/calendar';
+import {
+  currentProject,
+  currentProjectId,
+  currentProjectList,
+  loadCurrentProjectList,
+  setCurrentProjectId,
+} from '../utils/context';
 
 const router = useRouter();
 
 const tempProjectId = ref<number | undefined>(undefined);
 const switchingProjectId = ref<number | undefined>(undefined);
-const projectList = ref<any[]>([]);
+const projectList = currentProjectList;
 
-const milestones = ref<Milestone[]>([]);
+const milestones = ref<WorkinghourMilestoneApi.Milestone[]>([]);
+const specialDates = ref<Record<string, string>>({});
 
 const columns = [
   { title: '序号', key: 'index', width: 70 },
@@ -272,8 +290,8 @@ const stats = computed(() => {
 // 表单状态
 const modalVisible = ref(false);
 const modalTitle = ref('新建里程碑');
-const formModel = ref<Milestone>({
-  id: 0,
+const formModel = ref<WorkinghourMilestoneApi.Milestone>({
+  id: undefined,
   projectId: 0,
   name: '',
   startDate: '',
@@ -293,34 +311,69 @@ const importJson = ref('');
 const exportVisible = ref(false);
 const exportJson = ref('');
 
-function loadProjects() {
-  projectList.value = projectService.getProjects();
+function formatDate(value?: string) {
+  if (!value) {
+    return '';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getCellText(record: Record<string, any>, column: Record<string, any>) {
+  const dataIndex = column.dataIndex;
+  if (!dataIndex) {
+    return '';
+  }
+  const value = record[dataIndex];
+  if (dataIndex === 'startDate' || dataIndex === 'endDate') {
+    return formatDate(value);
+  }
+  return value ?? '';
+}
+
+async function loadProjects() {
+  await loadCurrentProjectList();
   if (currentProjectId.value) {
     switchingProjectId.value = currentProjectId.value;
   }
 }
 
-function loadMilestones() {
-  if (currentProjectId.value) {
-    milestones.value = milestoneService.getMilestones(currentProjectId.value);
+async function loadMilestones() {
+  if (!currentProjectId.value) {
+    milestones.value = [];
+    specialDates.value = {};
+    return;
+  }
+  milestones.value = await getMilestoneList(currentProjectId.value);
+  const calendar = await getProjectCalendar(currentProjectId.value);
+  try {
+    specialDates.value = calendar.specialDates ? JSON.parse(calendar.specialDates) : {};
+  } catch {
+    specialDates.value = {};
   }
 }
 
-function confirmProject() {
+async function confirmProject() {
   if (tempProjectId.value) {
     setCurrentProjectId(tempProjectId.value);
     switchingProjectId.value = tempProjectId.value;
     message.success('里程碑计划载入成功');
-    loadMilestones();
+    await loadMilestones();
   } else {
     message.warning('请选择一个项目');
   }
 }
 
-function switchProject(val: any) {
+async function switchProject(val: any) {
   setCurrentProjectId(val);
   message.success('已切换项目上下文');
-  loadMilestones();
+  await loadMilestones();
 }
 
 function clearContext() {
@@ -335,20 +388,41 @@ function goToMyProjects() {
 
 function onDateChange() {
   if (currentProjectId.value && formModel.value.startDate && formModel.value.endDate) {
-    calculatedWorkdays.value = calendarService.calcWorkDays(
-      currentProjectId.value,
-      formModel.value.startDate,
-      formModel.value.endDate
-    );
+    calculatedWorkdays.value = calcWorkDays(formModel.value.startDate, formModel.value.endDate);
   } else {
     calculatedWorkdays.value = 0;
   }
 }
 
+function isWorkDay(dateStr: string) {
+  const special = specialDates.value[dateStr];
+  if (special) {
+    return special === 'workday' || special === 'makeup';
+  }
+  const day = new Date(dateStr).getDay();
+  return day !== 0 && day !== 6;
+}
+
+function calcWorkDays(start: string, end: string) {
+  if (!start || !end) return 0;
+  const s = new Date(start);
+  const e = new Date(end);
+  let count = 0;
+  const curr = new Date(s);
+  while (curr <= e) {
+    const dateStr = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
+    if (isWorkDay(dateStr)) {
+      count++;
+    }
+    curr.setDate(curr.getDate() + 1);
+  }
+  return count;
+}
+
 function handleAdd() {
   modalTitle.value = '新建里程碑';
   formModel.value = {
-    id: 0,
+    id: undefined,
     projectId: currentProjectId.value!,
     name: '',
     startDate: '2026-06-01',
@@ -389,7 +463,7 @@ function handleInsert(index: number) {
   }
 
   formModel.value = {
-    id: 0,
+    id: undefined,
     projectId: currentProjectId.value!,
     name: '插入的新阶段',
     startDate: start,
@@ -404,7 +478,7 @@ function handleInsert(index: number) {
   modalVisible.value = true;
 }
 
-function handleSave() {
+async function handleSave() {
   if (!formModel.value.name || !formModel.value.startDate || !formModel.value.endDate) {
     message.warning('请填写名称、开始 and 结束日期');
     return;
@@ -424,21 +498,23 @@ function handleSave() {
     formModel.value.paymentPercent = 0;
   }
   formModel.value.workdays = calculatedWorkdays.value;
-  milestoneService.saveMilestone(formModel.value);
+  await saveMilestone(formModel.value);
   message.success('保存里程碑成功');
   modalVisible.value = false;
-  loadMilestones();
+  await loadMilestones();
 }
 
-function handleDelete(id: number) {
-  milestoneService.deleteMilestone(id);
+async function handleDelete(id: number) {
+  await deleteMilestone(id);
   message.success('删除里程碑成功');
-  loadMilestones();
+  await loadMilestones();
 }
 
 // 导出备份
-function exportMilestones() {
-  exportJson.value = JSON.stringify(milestones.value, null, 2);
+async function exportMilestones() {
+  if (!currentProjectId.value) return;
+  const list = await exportMilestoneApi(currentProjectId.value);
+  exportJson.value = JSON.stringify(list, null, 2);
   exportVisible.value = true;
 }
 
@@ -454,18 +530,18 @@ function showImportModal() {
   importVisible.value = true;
 }
 
-function handleImport() {
+async function handleImport() {
   try {
     const list = JSON.parse(importJson.value);
     if (Array.isArray(list)) {
-      list.forEach((m: any) => {
-        m.projectId = currentProjectId.value!;
-        if (!m.id) m.id = Date.now() + Math.random();
-        milestoneService.saveMilestone(m);
-      });
+      await importMilestones(currentProjectId.value!, list.map((m: any) => ({
+        ...m,
+        id: undefined,
+        projectId: currentProjectId.value!,
+      })));
       message.success('里程碑数据备份导入成功');
       importVisible.value = false;
-      loadMilestones();
+      await loadMilestones();
     } else {
       message.error('导入数据必须是JSON数组格式');
     }

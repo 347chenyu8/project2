@@ -49,14 +49,14 @@
       <!-- 操作栏 -->
       <a-card class="mb-4" size="small">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <h3 class="font-bold text-base m-0">工时任务类别</h3>
+          <h3 class="font-bold text-base m-0">工时任务类型</h3>
           <a-button type="primary" style="background-color: #52c41a; border-color: #52c41a;" @click="handleAdd">
-            新增任务类别
+            新增任务类型
           </a-button>
         </div>
       </a-card>
 
-      <!-- 类别列表 -->
+      <!-- 类型列表 -->
       <a-card>
         <a-table
           :columns="columns"
@@ -72,7 +72,7 @@
               <a-space>
                 <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
                 <a-popconfirm
-                  title="确定要删除该类别吗？"
+                  title="确定要删除该类型吗？"
                   ok-text="确认"
                   cancel-text="取消"
                   @confirm="handleDelete(record.id)"
@@ -86,7 +86,7 @@
       </a-card>
     </div>
 
-    <!-- 类别编辑弹窗 -->
+    <!-- 类型编辑弹窗 -->
     <a-modal
       v-model:visible="modalVisible"
       :title="modalTitle"
@@ -94,11 +94,11 @@
       @cancel="modalVisible = false"
     >
       <a-form layout="vertical" :model="formModel">
-        <a-form-item label="类别名称" required>
-          <a-input v-model:value="formModel.name" placeholder="请输入类别名称（例如：前端开发）" />
+        <a-form-item label="类型名称" required>
+          <a-input v-model:value="formModel.name" placeholder="请输入类型名称（例如：前端开发）" />
         </a-form-item>
-        <a-form-item label="类别说明" required>
-          <a-textarea v-model:value="formModel.description" placeholder="请输入类别的工作边界或规范说明说明..." :rows="3" />
+        <a-form-item label="类型说明" required>
+          <a-textarea v-model:value="formModel.description" placeholder="请输入类型的工作边界或规范说明说明..." :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>
@@ -125,57 +125,75 @@ import {
   Popconfirm as APopconfirm,
   message
 } from 'ant-design-vue';
-import { currentProjectId, currentProject, setCurrentProjectId } from '../utils/context';
-import { projectService, categoryService, type TaskCategory } from '../mockData';
+import {
+  deleteTaskCategory,
+  getTaskCategoryList,
+  saveTaskCategory,
+  type WorkinghourCategoryApi,
+} from '#/api/workinghour/category';
+
+import {
+  currentProject,
+  currentProjectId,
+  currentProjectList,
+  loadCurrentProjectList,
+  setCurrentProjectId,
+} from '../utils/context';
 
 const router = useRouter();
 
 const tempProjectId = ref<number | undefined>(undefined);
 const switchingProjectId = ref<number | undefined>(undefined);
-const projectList = ref<any[]>([]);
+const projectList = currentProjectList;
 
-const categories = ref<TaskCategory[]>([]);
+const categories = ref<WorkinghourCategoryApi.TaskCategory[]>([]);
 
 const columns = [
   { title: '序号', key: 'index', width: 70 },
-  { title: '类别名称', dataIndex: 'name', key: 'name', width: 200 },
-  { title: '类别说明', dataIndex: 'description', key: 'description' },
+  { title: '类型名称', dataIndex: 'name', key: 'name', width: 200 },
+  { title: '类型说明', dataIndex: 'description', key: 'description' },
   { title: '操作', key: 'action', width: 150 }
 ];
 
 const modalVisible = ref(false);
-const modalTitle = ref('新增任务类别');
-const formModel = ref<TaskCategory>({
-  id: 0,
+const modalTitle = ref('新增任务类型');
+const formModel = ref<WorkinghourCategoryApi.TaskCategory>({
+  id: undefined,
+  projectId: 0,
   name: '',
   description: ''
 });
 
-function loadProjects() {
-  projectList.value = projectService.getProjects();
+async function loadProjects() {
+  await loadCurrentProjectList();
   if (currentProjectId.value) {
     switchingProjectId.value = currentProjectId.value;
   }
 }
 
-function loadCategories() {
-  categories.value = categoryService.getCategories();
+async function loadCategories() {
+  if (!currentProjectId.value) {
+    categories.value = [];
+    return;
+  }
+  categories.value = await getTaskCategoryList(currentProjectId.value);
 }
 
-function confirmProject() {
+async function confirmProject() {
   if (tempProjectId.value) {
     setCurrentProjectId(tempProjectId.value);
     switchingProjectId.value = tempProjectId.value;
-    message.success('任务类别管理载入成功');
-    loadCategories();
+    message.success('任务类型管理载入成功');
+    await loadCategories();
   } else {
     message.warning('请选择一个项目');
   }
 }
 
-function switchProject(val: any) {
+async function switchProject(val: any) {
   setCurrentProjectId(val);
   message.success('已切换项目上下文');
+  await loadCategories();
 }
 
 function clearContext() {
@@ -189,9 +207,10 @@ function goToMyProjects() {
 }
 
 function handleAdd() {
-  modalTitle.value = '新增任务类别';
+  modalTitle.value = '新增任务类型';
   formModel.value = {
-    id: 0,
+    id: undefined,
+    projectId: currentProjectId.value || 0,
     name: '',
     description: ''
   };
@@ -199,26 +218,31 @@ function handleAdd() {
 }
 
 function handleEdit(record: any) {
-  modalTitle.value = '编辑任务类别';
+  modalTitle.value = '编辑任务类型';
   formModel.value = JSON.parse(JSON.stringify(record));
   modalVisible.value = true;
 }
 
-function handleSave() {
+async function handleSave() {
   if (!formModel.value.name || !formModel.value.description) {
-    message.warning('请填写类别名称和说明');
+    message.warning('请填写类型名称和说明');
     return;
   }
-  categoryService.saveCategory(formModel.value);
-  message.success('保存任务类别成功');
+  if (!currentProjectId.value) {
+    message.warning('请先选择项目');
+    return;
+  }
+  formModel.value.projectId = currentProjectId.value;
+  await saveTaskCategory(formModel.value);
+  message.success('保存任务类型成功');
   modalVisible.value = false;
-  loadCategories();
+  await loadCategories();
 }
 
-function handleDelete(id: number) {
-  categoryService.deleteCategory(id);
-  message.success('删除任务类别成功');
-  loadCategories();
+async function handleDelete(id: number) {
+  await deleteTaskCategory(id);
+  message.success('删除任务类型成功');
+  await loadCategories();
 }
 
 onMounted(() => {
@@ -228,6 +252,7 @@ onMounted(() => {
 
 watch(currentProjectId, () => {
   loadProjects();
+  loadCategories();
 });
 </script>
 

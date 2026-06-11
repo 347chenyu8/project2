@@ -9,11 +9,6 @@
       </template>
 
       <a-form v-if="formModel" layout="vertical">
-        <div class="notice-box">
-          <strong>立项流程说明：</strong>
-          销售发起申请 -> 二级部门负责人审批 -> 部门负责人审批 -> 确认立项
-        </div>
-
         <h3 class="section-title">基础信息</h3>
         <a-row :gutter="16">
           <a-col :span="12">
@@ -37,8 +32,6 @@
             </a-form-item>
           </a-col>
         </a-row>
-
-        <h3 class="section-title">基础业务信息</h3>
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="项目名称" required>
@@ -110,46 +103,11 @@
             </a-form-item>
           </a-col>
         </a-row>
-
-        <h3 class="section-title">审批流程跟踪</h3>
-        <a-steps :current="getApprovalStepIndex(formModel.status)" class="mb-4" size="small">
-          <a-step title="销售发起" description="张三" />
-          <a-step title="二级部门负责人审批" description="交付负责人" />
-          <a-step title="部门负责人审批" description="部门负责人" />
-          <a-step title="确认立项" description="系统自动" />
-        </a-steps>
-
-        <a-table
-          v-if="formModel.flowRecords.length > 0"
-          size="small"
-          :pagination="false"
-          :columns="recordColumns"
-          :data-source="formModel.flowRecords"
-          :row-key="(_, index) => index ?? 0"
-          class="mb-4"
-        >
-          <template #bodyCell="{ column, text }">
-            <template v-if="column.dataIndex === 'status'">
-              <a-tag :color="text === '通过' || text === '已完成' ? 'green' : 'orange'">{{ text }}</a-tag>
-            </template>
-          </template>
-        </a-table>
-
-        <div v-if="canSimulateApprove" class="approve-box">
-          <a-form-item label="审批意见">
-            <a-textarea v-model:value="approvalOpinion" :rows="3" placeholder="请输入审批意见" />
-          </a-form-item>
-        </div>
-
         <div class="footer-actions">
           <a-button @click="goBack">返回</a-button>
           <template v-if="mode === 'create' || mode === 'edit'">
-            <a-button @click="saveDraft">保存草稿</a-button>
-            <a-button type="primary" @click="submitApprovalForm">提交审批</a-button>
-          </template>
-          <template v-else-if="canSimulateApprove">
-            <a-button danger @click="doApprove(false)">驳回</a-button>
-            <a-button type="primary" @click="doApprove(true)">推进审批</a-button>
+            <a-button @click="saveForm">保存</a-button>
+            <a-button type="primary" @click="submitApprovalForm">提交</a-button>
           </template>
         </div>
       </a-form>
@@ -160,6 +118,7 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useUserStore } from '@vben/stores';
 import {
   Card as ACard,
   Button as AButton,
@@ -172,28 +131,23 @@ import {
   SelectOption as ASelectOption,
   InputNumber as AInputNumber,
   Textarea as ATextarea,
-  Steps as ASteps,
-  Step as AStep,
-  Table as ATable,
-  Tag as ATag,
   message,
 } from 'ant-design-vue';
-import { approvalService, DICTIONARY, type ProjectApproval } from '../mockData';
+import {
+  getProjectApproval,
+  saveProjectApproval,
+  submitProjectApproval,
+  type WorkinghourApprovalApi,
+} from '#/api/workinghour/approval';
+
+import { DICTIONARY } from '../mockData';
 
 const route = useRoute();
 const router = useRouter();
+const userStore = useUserStore();
 
 const mode = computed(() => (route.query.mode as 'create' | 'edit' | 'view') || 'view');
 const approvalId = computed(() => Number(route.query.id));
-const approvalOpinion = ref('');
-
-const recordColumns = [
-  { title: '节点名称', dataIndex: 'nodeName', key: 'nodeName' },
-  { title: '处理人', dataIndex: 'operator', key: 'operator' },
-  { title: '处理时间', dataIndex: 'opTime', key: 'opTime' },
-  { title: '审批意见', dataIndex: 'opinion', key: 'opinion' },
-  { title: '节点状态', dataIndex: 'status', key: 'status' },
-];
 
 const pageTitle = computed(() => {
   if (mode.value === 'create') return '新增立项申请';
@@ -201,17 +155,17 @@ const pageTitle = computed(() => {
   return '查看立项详情';
 });
 
-const formModel = ref<ProjectApproval | null>(createEmptyForm());
+const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(
+  createEmptyForm(),
+);
 const isReadonly = computed(() => mode.value === 'view');
-const canSimulateApprove = computed(() => {
-  return mode.value === 'view' && !!formModel.value && ['pending_dept', 'pending_manager'].includes(formModel.value.status);
-});
 
 loadForm();
 
-function createEmptyForm(): ProjectApproval {
+function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
+  const userInfo = userStore.userInfo as Record<string, any> | null;
   return {
-    id: 0,
+    id: undefined,
     code: '',
     name: '',
     customerUnit: DICTIONARY.customerUnits[0]!,
@@ -219,8 +173,8 @@ function createEmptyForm(): ProjectApproval {
     salesDept: DICTIONARY.departments[0]!,
     deliveryDept: DICTIONARY.departments[2]!,
     amount: 100,
-    applicant: '张三',
-    applyDept: '销售一部',
+    applicant: userInfo?.nickname || userInfo?.username || '张三',
+    applyDept: userInfo?.deptName || '销售一部',
     applyTime: new Date().toLocaleString('sv-SE').replace('T', ' '),
     bizType: DICTIONARY.businessTypes[0]!,
     delType: DICTIONARY.deliveryTypes[0]!,
@@ -228,13 +182,12 @@ function createEmptyForm(): ProjectApproval {
     expectedBidTime: '2026-07-01',
     competitor: '',
     summary: '',
-    status: 'draft',
-    currentNode: '草稿',
-    flowRecords: [],
+    status: -1,
+    bizStatus: 'draft',
   };
 }
 
-function loadForm() {
+async function loadForm() {
   if (mode.value === 'create') {
     formModel.value = createEmptyForm();
     return;
@@ -243,13 +196,13 @@ function loadForm() {
     router.replace('/project-manage/project-approval');
     return;
   }
-  const record = approvalService.getApprovals().find((item) => item.id === approvalId.value);
-  if (!record) {
+  try {
+    const record = await getProjectApproval(approvalId.value);
+    formModel.value = { ...record };
+  } catch {
     message.error('立项单不存在');
     router.replace('/project-manage/project-approval');
-    return;
   }
-  formModel.value = JSON.parse(JSON.stringify(record));
 }
 
 function validateForm() {
@@ -260,41 +213,19 @@ function validateForm() {
   return true;
 }
 
-function saveDraft() {
+async function saveForm() {
   if (!validateForm() || !formModel.value) return;
-  formModel.value.status = 'draft';
-  formModel.value.currentNode = '草稿';
-  approvalService.saveApproval(formModel.value);
-  message.success('草稿已保存');
+  await saveProjectApproval(formModel.value);
+  message.success('保存成功');
   goBack();
 }
 
-function submitApprovalForm() {
+async function submitApprovalForm() {
   if (!validateForm() || !formModel.value) return;
-  const saved = approvalService.saveApproval(formModel.value);
-  approvalService.submitApproval(saved.id);
+  const id = await saveProjectApproval(formModel.value);
+  await submitProjectApproval(id);
   message.success('已提交审批');
   goBack();
-}
-
-function doApprove(pass: boolean) {
-  if (!formModel.value) return;
-  const operator = formModel.value.status === 'pending_dept' ? '李四' : '王五';
-  if (!pass && !approvalOpinion.value) {
-    message.warning('请填写驳回意见');
-    return;
-  }
-  approvalService.approveNode(formModel.value.id, operator, approvalOpinion.value || '同意推进', pass);
-  message.success(pass ? '审批已推进' : '审批已驳回');
-  loadForm();
-}
-
-function getApprovalStepIndex(status: string) {
-  if (status === 'draft') return 0;
-  if (status === 'pending_dept') return 1;
-  if (status === 'pending_manager') return 2;
-  if (status === 'approved') return 3;
-  return 0;
 }
 
 function goBack() {

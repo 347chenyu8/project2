@@ -27,17 +27,6 @@
               <a-input v-model:value="queryParams.applicant" placeholder="请输入申请人" allow-clear />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="审批状态">
-              <a-select v-model:value="queryParams.status" placeholder="请选择" allow-clear>
-                <a-select-option value="draft">草稿</a-select-option>
-                <a-select-option value="pending_dept">待二级部门负责人审批</a-select-option>
-                <a-select-option value="pending_manager">待部门负责人审批</a-select-option>
-                <a-select-option value="approved">已通过</a-select-option>
-                <a-select-option value="rejected">已驳回</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
           <a-col :xs="24" :sm="12" :md="16" :lg="12">
             <div class="query-actions">
               <a-space wrap>
@@ -62,10 +51,9 @@
           <template v-if="column.key === 'action'">
             <a-space>
               <a-button type="link" size="small" @click="handleView(record)">查看</a-button>
-              <a-button v-if="record.status === 'draft'" type="link" size="small" @click="handleEdit(record)">编辑</a-button>
+              <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
               <a-popconfirm
-                v-if="record.status === 'draft'"
-                title="确认删除该草稿吗？"
+                title="确认删除该记录吗？"
                 ok-text="确认"
                 cancel-text="取消"
                 @confirm="handleDelete(record.id)"
@@ -74,11 +62,6 @@
               </a-popconfirm>
             </a-space>
           </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :color="getStatusColor(record.status)">
-              {{ getStatusLabel(record.status) }}
-            </a-tag>
-          </template>
         </template>
       </a-table>
     </a-card>
@@ -86,7 +69,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   Card as ACard,
@@ -100,11 +83,16 @@ import {
   Button as AButton,
   Space as ASpace,
   Table as ATable,
-  Tag as ATag,
   Popconfirm as APopconfirm,
   message,
 } from 'ant-design-vue';
-import { approvalService, DICTIONARY, type ProjectApproval } from '../mockData';
+import {
+  deleteProjectApproval,
+  getProjectApprovalPage,
+  type WorkinghourApprovalApi,
+} from '#/api/workinghour/approval';
+
+import { DICTIONARY } from '../mockData';
 
 const router = useRouter();
 
@@ -116,7 +104,7 @@ const queryParams = ref({
   status: undefined,
 });
 
-const approvals = ref<ProjectApproval[]>([]);
+const approvals = ref<WorkinghourApprovalApi.ProjectApproval[]>([]);
 
 const columns = [
   { title: '项目编码', dataIndex: 'code', key: 'code' },
@@ -125,35 +113,27 @@ const columns = [
   { title: '申请人', dataIndex: 'applicant', key: 'applicant' },
   { title: '申请部门', dataIndex: 'applyDept', key: 'applyDept' },
   { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime' },
-  { title: '审批状态', dataIndex: 'status', key: 'status' },
   { title: '操作', key: 'action', width: 180 },
 ];
 
-function loadApprovals() {
-  let list = approvalService.getApprovals();
-  if (queryParams.value.code) {
-    list = list.filter((item) => item.code.includes(queryParams.value.code));
-  }
-  if (queryParams.value.name) {
-    list = list.filter((item) => item.name.includes(queryParams.value.name));
-  }
-  if (queryParams.value.customerUnit) {
-    list = list.filter((item) => item.customerUnit === queryParams.value.customerUnit);
-  }
-  if (queryParams.value.applicant) {
-    list = list.filter((item) => item.applicant.includes(queryParams.value.applicant));
-  }
-  if (queryParams.value.status) {
-    list = list.filter((item) => item.status === queryParams.value.status);
-  }
-  approvals.value = list;
+async function loadApprovals() {
+  const result = await getProjectApprovalPage({
+    pageNo: 1,
+    pageSize: 100,
+    code: queryParams.value.code || undefined,
+    name: queryParams.value.name || undefined,
+    customerUnit: queryParams.value.customerUnit,
+    applicant: queryParams.value.applicant || undefined,
+    status: queryParams.value.status,
+  });
+  approvals.value = result.list || [];
 }
 
-function handleQuery() {
-  loadApprovals();
+async function handleQuery() {
+  await loadApprovals();
 }
 
-function resetQuery() {
+async function resetQuery() {
   queryParams.value = {
     code: '',
     name: '',
@@ -161,7 +141,7 @@ function resetQuery() {
     applicant: '',
     status: undefined,
   };
-  loadApprovals();
+  await loadApprovals();
 }
 
 function navigateToForm(mode: 'create' | 'edit' | 'view', id?: number) {
@@ -186,32 +166,10 @@ function handleView(record: any) {
   navigateToForm('view', record.id);
 }
 
-function handleDelete(id: number) {
-  approvalService.deleteApproval(id);
-  message.success('草稿已删除');
-  loadApprovals();
-}
-
-function getStatusColor(status: string) {
-  switch (status) {
-    case 'draft': return 'default';
-    case 'pending_dept': return 'orange';
-    case 'pending_manager': return 'processing';
-    case 'approved': return 'green';
-    case 'rejected': return 'red';
-    default: return 'default';
-  }
-}
-
-function getStatusLabel(status: string) {
-  switch (status) {
-    case 'draft': return '草稿';
-    case 'pending_dept': return '待二级部门负责人审批';
-    case 'pending_manager': return '待部门负责人审批';
-    case 'approved': return '已通过';
-    case 'rejected': return '已驳回';
-    default: return status;
-  }
+async function handleDelete(id: number) {
+  await deleteProjectApproval(id);
+  message.success('立项申请已删除');
+  await loadApprovals();
 }
 
 onMounted(() => {
