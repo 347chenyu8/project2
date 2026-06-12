@@ -1,17 +1,24 @@
 <template>
   <div class="p-4">
-    <!-- 未选择项目时的拦截 -->
     <div v-if="!currentProjectId" class="p-4">
-      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0;">
+      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0">
         <a-result
           status="warning"
           title="请先选择一个项目进行管理"
-          sub-title="项目主计划管理需要在具体的项目上下文中进行，请先选择一个项目。"
+          sub-title="项目成员管理需要在具体的项目上下文中进行，请先选择一个项目。"
         >
           <template #extra>
-            <a-space>
-              <a-select v-model:value="tempProjectId" style="width: 300px" placeholder="请选择要管理的项目">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
+            <a-space wrap>
+              <a-select
+                v-model:value="tempProjectId"
+                style="width: 300px"
+                placeholder="请选择要管理的项目"
+              >
+                <a-select-option
+                  v-for="item in projectList"
+                  :key="item.id"
+                  :value="item.id"
+                >
                   {{ item.name }}
                 </a-select-option>
               </a-select>
@@ -23,171 +30,288 @@
       </a-card>
     </div>
 
-    <!-- 正常页面内容 -->
     <div v-else>
-      <!-- 项目信息条 -->
       <a-card class="mb-4 current-project-card" size="small">
-        <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="toolbar-row">
           <div>
             <span class="text-secondary">当前管理项目：</span>
-            <span class="font-bold text-lg text-primary">{{ currentProject?.name }}</span>
+            <span class="font-bold text-lg text-primary">{{
+              currentProject?.name
+            }}</span>
             <a-tag color="blue" class="ml-2">{{ currentProject?.code }}</a-tag>
           </div>
-          <div>
-            <a-space>
-              <a-select v-model:value="switchingProjectId" style="width: 250px" placeholder="切换项目" size="small" @change="switchProject">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button size="small" @click="clearContext">清除当前选定</a-button>
-            </a-space>
-          </div>
-        </div>
-      </a-card>
-
-      <!-- 操作栏 -->
-      <a-card class="mb-4" size="small">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <h3 class="font-bold text-base m-0">项目成员管理</h3>
-          <a-space>
-            <a-button type="primary" @click="handleRefreshHours">刷新累计工时</a-button>
-            <a-button type="primary" style="background-color: #52c41a; border-color: #52c41a;" @click="handleAdd">
-              新增项目成员
-            </a-button>
+          <a-space wrap>
+            <a-select
+              v-model:value="switchingProjectId"
+              style="width: 250px"
+              placeholder="切换项目"
+              size="small"
+              @change="(v: any) => switchProject(Number(v))"
+            >
+              <a-select-option
+                v-for="item in projectList"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.name }}
+              </a-select-option>
+            </a-select>
+            <a-button size="small" @click="clearContext">清除当前选定</a-button>
           </a-space>
         </div>
       </a-card>
 
-      <!-- 成员列表 -->
+      <a-card class="mb-4" size="small">
+        <div class="toolbar-row">
+          <h3 class="font-bold text-base" style="margin: 0">项目成员管理</h3>
+          <a-button type="primary" @click="openEditModal">编辑项目成员</a-button>
+        </div>
+      </a-card>
+
       <a-card>
         <a-table
           :columns="columns"
           :data-source="members"
-          :row-key="record => record.id"
+          :loading="loading"
           :pagination="false"
+          :row-key="(r: any) => r.id"
         >
-          <template #bodyCell="{ column, record, index }">
+          <template #bodyCell="{ column, index }">
             <template v-if="column.key === 'index'">
-              <span>{{ index + 1 }}</span>
+              {{ index + 1 }}
             </template>
             <template v-else-if="column.key === 'hours'">
-              <span class="font-bold" style="color: #1890ff;">{{ record.hours }} 小时</span>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-                <a-popconfirm
-                  title="确定要移除该成员吗？"
-                  ok-text="确定"
-                  cancel-text="取消"
-                  @confirm="handleDelete(record.id)"
-                >
-                  <a-button type="link" size="small" style="color: #ff4d4f;">移除</a-button>
-                </a-popconfirm>
-              </a-space>
+              <span class="text-secondary">-</span>
             </template>
           </template>
         </a-table>
       </a-card>
     </div>
 
-    <!-- 成员编辑弹窗 -->
     <a-modal
-      v-model:visible="modalVisible"
-      :title="modalTitle"
-      @ok="handleSave"
-      @cancel="modalVisible = false"
+      v-model:visible="editModalVisible"
+      title="编辑项目成员"
+      width="800px"
+      @ok="handleSaveMembers"
+      @cancel="editModalVisible = false"
+      :confirm-loading="saving"
     >
-      <a-form layout="vertical" :model="formModel">
-        <a-form-item label="成员姓名" required>
-          <a-input v-model:value="formModel.name" placeholder="请输入成员姓名" />
-        </a-form-item>
-        <a-form-item label="项目岗位" required>
-          <a-select v-model:value="formModel.role" placeholder="选择岗位">
-            <a-select-option v-for="role in DICTIONARY.roles" :key="role" :value="role">
-              {{ role }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-      </a-form>
+      <div class="transfer-container">
+        <div class="transfer-panel">
+          <div class="transfer-panel-header">可选人员</div>
+          <div class="transfer-panel-body">
+            <a-tree
+              v-if="sourceTree.length"
+              v-model:expanded-keys="sourceExpandedKeys"
+              :tree-data="sourceTree"
+              :field-names="{ children: 'children', title: 'title', key: 'key' }"
+              checkable
+              :checked-keys="checkedSourceKeys"
+              check-strictly
+              @check="onSourceCheck"
+            />
+            <div v-else class="transfer-empty">加载中...</div>
+          </div>
+        </div>
+
+        <div class="transfer-actions">
+          <a-button
+            shape="circle"
+            :disabled="checkedSourceKeys.length === 0"
+            @click="moveToTarget"
+          >
+            &gt;
+          </a-button>
+          <a-button
+            shape="circle"
+            :disabled="checkedTargetKeys.length === 0"
+            @click="moveToSource"
+          >
+            &lt;
+          </a-button>
+        </div>
+
+        <div class="transfer-panel">
+          <div class="transfer-panel-header">已选成员</div>
+          <div class="transfer-panel-body">
+            <a-tree
+              v-if="targetTree.length"
+              v-model:expanded-keys="targetExpandedKeys"
+              :tree-data="targetTree"
+              :field-names="{ children: 'children', title: 'title', key: 'key' }"
+              checkable
+              :checked-keys="checkedTargetKeys"
+              check-strictly
+              @check="onTargetCheck"
+            />
+            <div v-else class="transfer-empty">暂未选择成员</div>
+          </div>
+        </div>
+      </div>
     </a-modal>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, watch } from 'vue';
+import type { WorkinghourMemberApi } from '#/api/workinghour/member';
+
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+
 import {
+  Button as AButton,
   Card as ACard,
+  Modal as AModal,
   Result as AResult,
   Select as ASelect,
   SelectOption as ASelectOption,
-  Button as AButton,
   Space as ASpace,
-  Tag as ATag,
   Table as ATable,
-  Modal as AModal,
-  Form as AForm,
-  FormItem as AFormItem,
-  Input as AInput,
-  Popconfirm as APopconfirm,
-  message
+  Tag as ATag,
+  Tree as ATree,
+  message,
 } from 'ant-design-vue';
-import { currentProjectId, currentProject, setCurrentProjectId } from '../utils/context';
-import { projectService, memberService, DICTIONARY, type Member } from '../mockData';
+
+import {
+  batchSaveProjectMembers,
+  getProjectMemberList,
+  getUserTree,
+} from '#/api/workinghour/member';
+
+import {
+  currentProject,
+  currentProjectId,
+  currentProjectList,
+  loadCurrentProjectList,
+  setCurrentProjectId,
+} from '../utils/context';
+
+defineOptions({ name: 'WorkingHourPlanMembers' });
 
 const router = useRouter();
 
-const tempProjectId = ref<number | undefined>(undefined);
-const switchingProjectId = ref<number | undefined>(undefined);
-const projectList = ref<any[]>([]);
-
-const members = ref<Member[]>([]);
+const tempProjectId = ref<number>();
+const switchingProjectId = ref<number>();
+const projectList = currentProjectList;
+const members = ref<WorkinghourMemberApi.ProjectMember[]>([]);
+const loading = ref(false);
 
 const columns = [
   { title: '序号', key: 'index', width: 70 },
-  { title: '姓名', dataIndex: 'name', key: 'name' },
-  { title: '项目岗位', dataIndex: 'role', key: 'role' },
-  { title: '累计已确认最终工时', dataIndex: 'hours', key: 'hours' },
-  { title: '操作', key: 'action', width: 150 }
+  { title: '姓名', dataIndex: 'nickname', key: 'nickname' },
+  { title: '所属部门', dataIndex: 'deptName', key: 'deptName' },
+  { title: '累计已确认最终工时', key: 'hours', width: 180 },
 ];
 
-const modalVisible = ref(false);
-const modalTitle = ref('新增项目成员');
-const formModel = ref<Member>({
-  id: 0,
-  projectId: 0,
-  name: '',
-  role: '',
-  hours: 0
-});
+// ---- 双树编辑弹窗 ----
+const editModalVisible = ref(false);
+const saving = ref(false);
+const sourceTree = ref<WorkinghourMemberApi.UserTreeNode[]>([]);
+const targetTree = ref<WorkinghourMemberApi.UserTreeNode[]>([]);
+const sourceExpandedKeys = ref<string[]>([]);
+const targetExpandedKeys = ref<string[]>([]);
+const checkedSourceKeys = ref<string[]>([]);
+const checkedTargetKeys = ref<string[]>([]);
 
-function loadProjects() {
-  projectList.value = projectService.getProjects();
+const currentMemberUserIds = computed(() =>
+  members.value.map((m) => m.userId),
+);
+
+function collectUserKeys(nodes: WorkinghourMemberApi.UserTreeNode[]): string[] {
+  const result: string[] = [];
+  function walk(list: WorkinghourMemberApi.UserTreeNode[]) {
+    for (const node of list) {
+      if (node.isLeaf && node.key.startsWith('user-')) {
+        result.push(node.key);
+      }
+      if (node.children) {
+        walk(node.children);
+      }
+    }
+  }
+  walk(nodes);
+  return result;
+}
+
+function filterTreeForTarget(
+  nodes: WorkinghourMemberApi.UserTreeNode[],
+  userIds: number[],
+): WorkinghourMemberApi.UserTreeNode[] {
+  function walk(
+    list: WorkinghourMemberApi.UserTreeNode[],
+  ): WorkinghourMemberApi.UserTreeNode[] {
+    const result: WorkinghourMemberApi.UserTreeNode[] = [];
+    for (const node of list) {
+      if (node.isLeaf) {
+        const uid = Number(node.key.replace('user-', ''));
+        if (userIds.includes(uid)) {
+          result.push({ ...node });
+        }
+      } else if (node.children) {
+        const filteredChildren = walk(node.children);
+        const depCopy = { ...node, children: filteredChildren };
+        result.push(depCopy);
+      }
+    }
+    return result;
+  }
+  return walk(nodes);
+}
+
+function filterTreeExcluding(
+  nodes: WorkinghourMemberApi.UserTreeNode[],
+  excludeUserIds: number[],
+): WorkinghourMemberApi.UserTreeNode[] {
+  function walk(
+    list: WorkinghourMemberApi.UserTreeNode[],
+  ): WorkinghourMemberApi.UserTreeNode[] {
+    const result: WorkinghourMemberApi.UserTreeNode[] = [];
+    for (const node of list) {
+      if (node.isLeaf) {
+        const uid = Number(node.key.replace('user-', ''));
+        if (!excludeUserIds.includes(uid)) {
+          result.push({ ...node });
+        }
+      } else if (node.children) {
+        const filteredChildren = walk(node.children);
+        const depCopy = { ...node, children: filteredChildren };
+        result.push(depCopy);
+      }
+    }
+    return result;
+  }
+  return walk(nodes);
+}
+
+async function loadMembers() {
+  if (!currentProjectId.value) return;
+  loading.value = true;
+  try {
+    members.value = await getProjectMemberList(currentProjectId.value);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadProjects() {
+  await loadCurrentProjectList();
   if (currentProjectId.value) {
     switchingProjectId.value = currentProjectId.value;
   }
 }
 
-function loadMembers() {
-  if (currentProjectId.value) {
-    members.value = memberService.getMembers(currentProjectId.value);
-  }
-}
-
 function confirmProject() {
-  if (tempProjectId.value) {
-    setCurrentProjectId(tempProjectId.value);
-    switchingProjectId.value = tempProjectId.value;
-    message.success('项目成员载入成功');
-    loadMembers();
-  } else {
+  if (!tempProjectId.value) {
     message.warning('请选择一个项目');
+    return;
   }
+  setCurrentProjectId(tempProjectId.value);
+  switchingProjectId.value = tempProjectId.value;
+  message.success('项目成员载入成功');
+  loadMembers();
 }
 
-function switchProject(val: any) {
+function switchProject(val: number) {
   setCurrentProjectId(val);
   message.success('已切换项目上下文');
   loadMembers();
@@ -196,6 +320,8 @@ function switchProject(val: any) {
 function clearContext() {
   setCurrentProjectId(null);
   tempProjectId.value = undefined;
+  switchingProjectId.value = undefined;
+  members.value = [];
   message.info('已清除选定项目');
 }
 
@@ -203,59 +329,82 @@ function goToMyProjects() {
   router.push('/project-manage/my-project');
 }
 
-function handleAdd() {
-  modalTitle.value = '新增项目成员';
-  formModel.value = {
-    id: 0,
-    projectId: currentProjectId.value!,
-    name: '',
-    role: DICTIONARY.roles[2]!,
-    hours: 0
-  };
-  modalVisible.value = true;
+let cachedFullTree: WorkinghourMemberApi.UserTreeNode[] | null = null;
+
+async function openEditModal() {
+  cachedFullTree = await getUserTree();
+  sourceTree.value = filterTreeExcluding(cachedFullTree, currentMemberUserIds.value);
+  targetTree.value = filterTreeForTarget(cachedFullTree, currentMemberUserIds.value);
+  checkedSourceKeys.value = [];
+  checkedTargetKeys.value = [];
+  editModalVisible.value = true;
 }
 
-function handleEdit(record: any) {
-  modalTitle.value = '编辑项目成员';
-  formModel.value = JSON.parse(JSON.stringify(record));
-  modalVisible.value = true;
+function getCheckedUserKeys(checked: any): string[] {
+  const keys: string[] = Array.isArray(checked) ? checked : (checked as any).checked || [];
+  return keys.filter((k: string) => k.startsWith('user-'));
 }
 
-function handleSave() {
-  if (!formModel.value.name || !formModel.value.role) {
-    message.warning('请填写姓名和岗位');
-    return;
+function onSourceCheck(checked: any) {
+  checkedSourceKeys.value = getCheckedUserKeys(checked);
+}
+
+function onTargetCheck(checked: any) {
+  checkedTargetKeys.value = getCheckedUserKeys(checked);
+}
+
+function moveToTarget() {
+  const moveKeys = checkedSourceKeys.value;
+  if (!moveKeys.length) return;
+  const movedUserIds = moveKeys.map((k) => Number(k.replace('user-', '')));
+  const newTargetIds = [...currentMemberUserIds.value, ...movedUserIds];
+
+  if (!cachedFullTree) return;
+  targetTree.value = filterTreeForTarget(cachedFullTree, newTargetIds);
+  sourceTree.value = filterTreeExcluding(cachedFullTree, newTargetIds);
+  checkedSourceKeys.value = [];
+}
+
+function moveToSource() {
+  const moveKeys = checkedTargetKeys.value;
+  if (!moveKeys.length) return;
+  const movedUserIds = moveKeys.map((k) => Number(k.replace('user-', '')));
+  const remainingIds = currentMemberUserIds.value.filter(
+    (id) => !movedUserIds.includes(id),
+  );
+
+  if (!cachedFullTree) return;
+  targetTree.value = filterTreeForTarget(cachedFullTree, remainingIds);
+  sourceTree.value = filterTreeExcluding(cachedFullTree, remainingIds);
+  checkedTargetKeys.value = [];
+}
+
+async function handleSaveMembers() {
+  if (!currentProjectId.value) return;
+  const allUserKeys = collectUserKeys(targetTree.value);
+  const userIds = allUserKeys.map((k) => Number(k.replace('user-', '')));
+  saving.value = true;
+  try {
+    await batchSaveProjectMembers(currentProjectId.value, userIds);
+    message.success('项目成员保存成功');
+    editModalVisible.value = false;
+    cachedFullTree = null;
+    await loadMembers();
+  } finally {
+    saving.value = false;
   }
-  memberService.saveMember(formModel.value);
-  message.success('保存成员信息成功');
-  modalVisible.value = false;
-  loadMembers();
 }
 
-function handleDelete(id: number) {
-  memberService.deleteMember(id);
-  message.success('移除项目成员成功');
-  loadMembers();
-}
-
-function handleRefreshHours() {
+onMounted(async () => {
+  await loadProjects();
   if (currentProjectId.value) {
-    memberService.refreshCumulativeHours(currentProjectId.value);
-    message.success('已根据完成的工时任务，自动刷新汇总了所有成员累计工时。');
-    loadMembers();
-  }
-}
-
-onMounted(() => {
-  loadProjects();
-  if (currentProjectId.value) {
-    loadMembers();
+    await loadMembers();
   }
 });
 
-watch(currentProjectId, () => {
-  loadProjects();
-  loadMembers();
+watch(currentProjectId, async () => {
+  await loadProjects();
+  await loadMembers();
 });
 </script>
 
@@ -266,11 +415,11 @@ watch(currentProjectId, () => {
 .ml-2 {
   margin-left: 0.5rem;
 }
-.m-0 {
-  margin: 0;
-}
 .font-bold {
   font-weight: 700;
+}
+.text-base {
+  font-size: 1rem;
 }
 .text-lg {
   font-size: 1.125rem;
@@ -280,5 +429,52 @@ watch(currentProjectId, () => {
 }
 .current-project-card {
   background: var(--ant-color-fill-quaternary);
+}
+.toolbar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.transfer-container {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.transfer-panel {
+  flex: 1;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+}
+.transfer-panel-header {
+  padding: 8px 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ant-color-border);
+  background: var(--ant-color-fill-quaternary);
+}
+.transfer-panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+}
+.transfer-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+.transfer-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--ant-color-text-description);
 }
 </style>

@@ -29,11 +29,21 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
-        path: 'project-approval-form',
-        name: 'WorkingHourProjectApprovalForm',
-        component: () => import('#/views/workinghour/project/approval-form.vue'),
+        path: 'project-approval/create',
+        name: 'WorkingHourProjectApprovalCreate',
+        component: () => import('#/views/workinghour/project/approval-create.vue'),
         meta: {
-          title: '项目立项表单',
+          title: '项目立项填写',
+          activePath: '/project-manage/project-approval',
+          hideInMenu: true,
+        },
+      },
+      {
+        path: 'project-approval/detail',
+        name: 'WorkingHourProjectApprovalDetail',
+        component: () => import('#/views/workinghour/project/approval-detail.vue'),
+        meta: {
+          title: '项目立项详情',
           activePath: '/project-manage/project-approval',
           hideInMenu: true,
         },

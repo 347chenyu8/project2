@@ -424,15 +424,6 @@ function handleEdit(record: any) {
   modalVisible.value = true;
 }
 
-function markComplete(record: any) {
-  record.status = '已完成';
-  record.actualStart = record.planStart;
-  record.actualEnd = new Date().toISOString().split('T')[0]!;
-  planTaskService.savePlanTask(record);
-  message.success('已标记任务为已完成状态');
-  loadData();
-}
-
 function handleSave() {
   if (!formModel.value.name || !formModel.value.planStart || !formModel.value.planEnd) {
     message.warning('请完整填写任务名、开始与结束计划时间');
@@ -462,33 +453,6 @@ function handleDelete(id: number) {
   planTaskService.deletePlanTask(id);
   message.success('删除任务计划成功');
   loadData();
-}
-
-// 调整顺序 (上移/下移)
-function moveTask(taskId: number, direction: 'up' | 'down') {
-  const list = [...allTasks.value];
-  const idx = list.findIndex(t => t.id === taskId);
-  if (idx === -1) return;
-
-  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-  if (targetIdx < 0 || targetIdx >= list.length) {
-    return;
-  }
-
-  // 只能在同一个里程碑内调顺序，做简单过滤
-  if (list[idx]?.milestoneId !== list[targetIdx]?.milestoneId) {
-    message.info('不允许跨里程碑调整顺序');
-    return;
-  }
-
-  // 互换
-  const temp = list[idx]!;
-  list[idx] = list[targetIdx]!;
-  list[targetIdx] = temp;
-
-  localStorage.setItem('wh_plan_tasks', JSON.stringify(list));
-  loadData();
-  message.success('顺序调整成功');
 }
 
 onMounted(() => {

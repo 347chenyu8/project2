@@ -1,17 +1,24 @@
 <template>
   <div class="p-4">
-    <!-- 未选择项目时的拦截 -->
     <div v-if="!currentProjectId" class="p-4">
-      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0;">
+      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0">
         <a-result
           status="warning"
           title="请先选择一个项目进行管理"
-          sub-title="项目主计划管理需要在具体的项目上下文中进行，请先选择一个项目。"
+          sub-title="项目工作日历需要在具体的项目上下文中维护，请先选择一个项目。"
         >
           <template #extra>
-            <a-space>
-              <a-select v-model:value="tempProjectId" style="width: 300px" placeholder="请选择要管理的项目">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
+            <a-space wrap>
+              <a-select
+                v-model:value="tempProjectId"
+                style="width: 300px"
+                placeholder="请选择要管理的项目"
+              >
+                <a-select-option
+                  v-for="item in projectList"
+                  :key="item.id"
+                  :value="item.id"
+                >
                   {{ item.name }}
                 </a-select-option>
               </a-select>
@@ -23,113 +30,177 @@
       </a-card>
     </div>
 
-    <!-- 正常页面内容 -->
     <div v-else>
-      <!-- 项目信息条 -->
       <a-card class="mb-4 current-project-card" size="small">
-        <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="toolbar-row">
           <div>
             <span class="text-secondary">当前管理项目：</span>
-            <span class="font-bold text-lg text-primary">{{ currentProject?.name }}</span>
+            <span class="font-bold text-lg text-primary">{{
+              currentProject?.name
+            }}</span>
             <a-tag color="blue" class="ml-2">{{ currentProject?.code }}</a-tag>
           </div>
-          <div>
-            <a-space>
-              <a-select v-model:value="switchingProjectId" style="width: 250px" placeholder="切换项目" size="small" @change="switchProject">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button size="small" @click="clearContext">清除当前选定</a-button>
-            </a-space>
-          </div>
+          <a-space wrap>
+            <a-select
+              v-model:value="switchingProjectId"
+              style="width: 250px"
+              placeholder="切换项目"
+              size="small"
+              @change="(value) => switchProject(Number(value))"
+            >
+              <a-select-option
+                v-for="item in projectList"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.name }}
+              </a-select-option>
+            </a-select>
+            <a-button size="small" @click="clearContext">清除当前选定</a-button>
+          </a-space>
         </div>
       </a-card>
 
-      <!-- 统计卡片 -->
       <a-row :gutter="16" class="mb-4">
         <a-col :span="4">
           <a-card size="small">
-            <a-statistic title="总天数 (所选月)" :value="stats.total" suffix="天" />
+            <a-statistic title="总天数（所选月）" :value="stats.total" suffix="天" />
           </a-card>
         </a-col>
         <a-col :span="5">
           <a-card size="small">
-            <a-statistic title="工作日" :value="stats.workday" suffix="天" :value-style="{ color: '#1890ff' }" />
+            <a-statistic
+              title="工作日"
+              :value="stats.workday"
+              suffix="天"
+              :value-style="{ color: '#1890ff' }"
+            />
           </a-card>
         </a-col>
         <a-col :span="5">
           <a-card size="small">
-            <a-statistic title="周末" :value="stats.weekend" suffix="天" :value-style="{ color: '#52c41a' }" />
+            <a-statistic
+              title="周末"
+              :value="stats.weekend"
+              suffix="天"
+              :value-style="{ color: '#52c41a' }"
+            />
           </a-card>
         </a-col>
         <a-col :span="5">
           <a-card size="small">
-            <a-statistic title="节假日" :value="stats.holiday" suffix="天" :value-style="{ color: '#f5222d' }" />
+            <a-statistic
+              title="节假日"
+              :value="stats.holiday"
+              suffix="天"
+              :value-style="{ color: '#f5222d' }"
+            />
           </a-card>
         </a-col>
         <a-col :span="5">
           <a-card size="small">
-            <a-statistic title="补班日" :value="stats.makeup" suffix="天" :value-style="{ color: '#fa8c16' }" />
+            <a-statistic
+              title="补班日"
+              :value="stats.makeup"
+              suffix="天"
+              :value-style="{ color: '#fa8c16' }"
+            />
           </a-card>
         </a-col>
       </a-row>
 
-      <!-- 控制及批量设置区 -->
       <a-card class="mb-4">
-        <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-          <!-- 月份选择 -->
-          <a-space>
+        <div class="toolbar-row">
+          <a-space wrap>
             <a-button @click="changeMonth(-1)">上个月</a-button>
-            <span class="font-bold text-lg" style="min-width: 100px; text-align: center;">
+            <span class="month-title">
               {{ currentYear }} 年 {{ currentMonth + 1 }} 月
             </span>
             <a-button @click="changeMonth(1)">下个月</a-button>
-            <a-select v-model:value="currentMonth" style="width: 100px" @change="loadMonthDays">
-              <a-select-option v-for="m in 12" :key="m-1" :value="m-1">{{ m }} 月</a-select-option>
+            <a-select
+              v-model:value="currentMonth"
+              style="width: 100px"
+              @change="loadMonthDays"
+            >
+              <a-select-option v-for="m in 12" :key="m - 1" :value="m - 1">
+                {{ m }} 月
+              </a-select-option>
             </a-select>
           </a-space>
 
-          <!-- 图例 -->
-          <a-space>
-            <span class="font-bold mr-2">图例:</span>
-            <a-badge color="#e6f7ff" text="工作日" style="padding: 2px 8px; border-radius: 4px; border: 1px solid #91d5ff;" />
-            <a-badge color="#f6ffed" text="周末" style="padding: 2px 8px; border-radius: 4px; border: 1px solid #b7eb8f;" />
-            <a-badge color="#fff1f0" text="法定节假日" style="padding: 2px 8px; border-radius: 4px; border: 1px solid #ffa39e;" />
-            <a-badge color="#fff7e6" text="补班日" style="padding: 2px 8px; border-radius: 4px; border: 1px solid #ffd591;" />
-          </a-space>
-
-          <!-- 批量设置 -->
-          <a-space>
-            <span class="text-secondary">批量操作当前月:</span>
-            <a-button type="primary" size="small" @click="setAllWorkday">设为全部工作日</a-button>
-            <a-button size="small" @click="resetCalendar">恢复周末设置</a-button>
-            <a-button size="small" @click="openImportModal">导入</a-button>
-            <a-button size="small" @click="openExportModal">导出</a-button>
-          </a-space>
-        </div>
-      </a-card>
-
-      <a-card class="mb-4" size="small">
-        <div class="backup-row">
-          <a-radio-group v-model:value="selectedBackupKey">
-            <a-radio-button v-for="item in backups" :key="item.key" :value="item.key">
-              {{ item.label }}
-            </a-radio-button>
-          </a-radio-group>
           <a-space wrap>
-            <a-input v-model:value="backupLabel" style="width: 180px" placeholder="备份名称" />
-            <a-button type="primary" @click="saveBackup">保存</a-button>
-            <a-button :disabled="!selectedBackupKey" @click="applyBackup">切换备份</a-button>
+            <span class="font-bold mr-2">图例:</span>
+            <a-badge
+              color="#e6f7ff"
+              text="工作日"
+              style="padding: 2px 8px; border-radius: 4px; border: 1px solid #91d5ff"
+            />
+            <a-badge
+              color="#f6ffed"
+              text="周末"
+              style="padding: 2px 8px; border-radius: 4px; border: 1px solid #b7eb8f"
+            />
+            <a-badge
+              color="#fff1f0"
+              text="法定节假日"
+              style="padding: 2px 8px; border-radius: 4px; border: 1px solid #ffa39e"
+            />
+            <a-badge
+              color="#fff7e6"
+              text="补班日"
+              style="padding: 2px 8px; border-radius: 4px; border: 1px solid #ffd591"
+            />
+          </a-space>
+
+          <a-space wrap>
+            <span class="text-secondary">批量操作当前月:</span>
+            <a-button type="primary" size="small" @click="setAllWorkday">
+              设为全部工作日
+            </a-button>
+            <a-button size="small" @click="resetCalendar">恢复默认设置</a-button>
+            <a-button size="small" @click="triggerImport">导入 JSON</a-button>
+            <a-button size="small" @click="exportCalendar">导出 JSON</a-button>
           </a-space>
         </div>
       </a-card>
 
-      <!-- 日历网格 -->
+      <a-card class="mb-4" size="small" title="日历备份">
+        <div class="backup-row">
+          <a-space wrap>
+            <a-select
+              v-model:value="selectedBackupLabel"
+              style="width: 220px"
+              placeholder="请选择备份"
+              allow-clear
+            >
+              <a-select-option
+                v-for="item in backups"
+                :key="item.label"
+                :value="item.label"
+              >
+                {{ item.label }}
+              </a-select-option>
+            </a-select>
+            <a-button :disabled="!selectedBackupLabel" @click="applyBackup">
+              应用备份
+            </a-button>
+          </a-space>
+          <a-space wrap>
+            <a-input
+              v-model:value="backupLabel"
+              style="width: 200px"
+              placeholder="输入备份名称"
+            />
+            <a-button type="primary" @click="saveBackup">
+              保存或覆盖备份
+            </a-button>
+          </a-space>
+        </div>
+      </a-card>
+
       <a-card title="点击某天切换该天的工作状态" class="mb-4">
         <div class="calendar-grid">
-          <!-- 星期头 -->
-            <div class="week-header-row">
+          <div class="week-header-row">
             <div class="week-day-header">周一</div>
             <div class="week-day-header">周二</div>
             <div class="week-day-header">周三</div>
@@ -139,12 +210,13 @@
             <div class="week-day-header">周日</div>
           </div>
 
-          <!-- 日期格子 -->
           <div class="days-container">
-            <!-- 占位格子 -->
-            <div v-for="empty in firstDayOffset" :key="'empty-'+empty" class="day-cell day-empty"></div>
+            <div
+              v-for="empty in firstDayOffset"
+              :key="`empty-${empty}`"
+              class="day-cell day-empty"
+            ></div>
 
-            <!-- 实际日期格子 -->
             <div
               v-for="day in monthDays"
               :key="day.dateStr"
@@ -160,43 +232,47 @@
       </a-card>
     </div>
 
-    <a-modal v-model:visible="importVisible" title="导入工作日历" @ok="handleImport" @cancel="importVisible = false">
-      <a-textarea v-model:value="importJson" :rows="8" placeholder="粘贴导出的 JSON 数据" />
-    </a-modal>
-    <a-modal v-model:visible="exportVisible" title="导出工作日历" ok-text="复制" cancel-text="关闭" @ok="copyExport" @cancel="exportVisible = false">
-      <a-textarea :value="exportJson" readonly :rows="8" />
-    </a-modal>
+    <input
+      ref="importInputRef"
+      class="hidden-input"
+      type="file"
+      accept=".json,application/json"
+      @change="handleImportFile"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import type { WorkinghourCalendarApi } from '#/api/workinghour/calendar';
+
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+
+import { downloadFileFromBlob } from '@vben/utils';
+
 import {
+  Badge as ABadge,
+  Button as AButton,
   Card as ACard,
+  Col as ACol,
+  Input as AInput,
   Result as AResult,
+  Row as ARow,
   Select as ASelect,
   SelectOption as ASelectOption,
-  Button as AButton,
   Space as ASpace,
-  Tag as ATag,
-  Row as ARow,
-  Col as ACol,
   Statistic as AStatistic,
-  Badge as ABadge,
-  RadioGroup as ARadioGroup,
-  RadioButton as ARadioButton,
-  Input as AInput,
-  Modal as AModal,
-  Textarea as ATextarea,
-  message
+  Tag as ATag,
+  message,
 } from 'ant-design-vue';
+
 import {
   applyProjectCalendarBackup,
   getProjectCalendar,
   saveProjectCalendarBackup,
   saveProjectCalendarSpecial,
 } from '#/api/workinghour/calendar';
+
 import {
   currentProject,
   currentProjectId,
@@ -205,35 +281,41 @@ import {
   setCurrentProjectId,
 } from '../utils/context';
 
+defineOptions({
+  name: 'WorkingHourPlanCalendar',
+});
+
+type DayType = WorkinghourCalendarApi.DayType;
+
+interface CalendarDay {
+  dateStr: string;
+  dayNum: number;
+  type: DayType;
+}
+
 const router = useRouter();
+const now = new Date();
 
-const tempProjectId = ref<number | undefined>(undefined);
-const switchingProjectId = ref<number | undefined>(undefined);
+const tempProjectId = ref<number>();
+const switchingProjectId = ref<number>();
 const projectList = currentProjectList;
-
-// 日历状态
-const currentYear = ref(2026);
-const currentMonth = ref(5); // 默认6月 (0-based: 5)
-const monthDays = ref<any[]>([]);
-const backups = ref<Array<{ key: string; label: string }>>([]);
-const selectedBackupKey = ref('');
+const currentYear = ref(now.getFullYear());
+const currentMonth = ref(now.getMonth());
+const monthDays = ref<CalendarDay[]>([]);
+const backups = ref<WorkinghourCalendarApi.BackupItem[]>([]);
+const selectedBackupLabel = ref<string>();
 const backupLabel = ref('');
-const importVisible = ref(false);
-const importJson = ref('');
-const exportVisible = ref(false);
-const exportJson = ref('');
-const currentSpecialDates = ref<Record<string, 'workday' | 'holiday' | 'weekend' | 'makeup'>>({});
+const importInputRef = ref<HTMLInputElement>();
+const currentSpecialDates = ref<Record<string, DayType>>({});
 
-// 统计
 const stats = ref({
   total: 0,
   workday: 0,
   weekend: 0,
   holiday: 0,
-  makeup: 0
+  makeup: 0,
 });
 
-// 计算当月第一天的星期偏移量 (0:周日, 1:周一...)
 const firstDayOffset = computed(() => {
   const day = new Date(currentYear.value, currentMonth.value, 1).getDay();
   return day === 0 ? 6 : day - 1;
@@ -247,27 +329,30 @@ async function loadProjects() {
 }
 
 async function confirmProject() {
-  if (tempProjectId.value) {
-    setCurrentProjectId(tempProjectId.value);
-    switchingProjectId.value = tempProjectId.value;
-    message.success('已选择项目，日历载入成功');
-    await loadMonthDays();
-    await loadBackups();
-  } else {
+  if (!tempProjectId.value) {
     message.warning('请先选择一个项目');
+    return;
   }
+  setCurrentProjectId(tempProjectId.value);
+  switchingProjectId.value = tempProjectId.value;
+  await refreshCalendarPage();
+  message.success('已选择项目，工作日历载入成功');
 }
 
-async function switchProject(val: any) {
-  setCurrentProjectId(val);
+async function switchProject(projectId: number) {
+  setCurrentProjectId(projectId);
+  await refreshCalendarPage();
   message.success('已切换项目上下文');
-  await loadMonthDays();
-  await loadBackups();
 }
 
 function clearContext() {
   setCurrentProjectId(null);
   tempProjectId.value = undefined;
+  switchingProjectId.value = undefined;
+  monthDays.value = [];
+  backups.value = [];
+  selectedBackupLabel.value = undefined;
+  currentSpecialDates.value = {};
   message.info('已清除选定项目');
 }
 
@@ -275,190 +360,206 @@ function goToMyProjects() {
   router.push('/project-manage/my-project');
 }
 
-// 载入当月的所有日期及它们的状态
+function parseSpecialDates(value?: string) {
+  if (!value) {
+    return {};
+  }
+  try {
+    return JSON.parse(value) as Record<string, DayType>;
+  } catch {
+    return {};
+  }
+}
+
+function parseBackups(value?: string) {
+  if (!value) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(value) as WorkinghourCalendarApi.BackupItem[];
+    return parsed
+      .filter((item) => item?.label)
+      .sort((left, right) =>
+        (right.updateTime || '').localeCompare(left.updateTime || ''),
+      );
+  } catch {
+    return [];
+  }
+}
+
 async function loadMonthDays() {
-  if (!currentProjectId.value) return;
+  if (!currentProjectId.value) {
+    return;
+  }
+  const daysInMonth = new Date(
+    currentYear.value,
+    currentMonth.value + 1,
+    0,
+  ).getDate();
+  const calendar = await getProjectCalendar(currentProjectId.value);
+  const specials = parseSpecialDates(calendar.specialDates);
+  currentSpecialDates.value = specials;
 
-  const projId = currentProjectId.value;
-  const daysInMonth = new Date(currentYear.value, currentMonth.value + 1, 0).getDate();
-  const list = [];
-  const calendar = await getProjectCalendar(projId);
-  currentSpecialDates.value = calendar.specialDates ? JSON.parse(calendar.specialDates) : {};
-  const specials = currentSpecialDates.value;
+  const list: CalendarDay[] = [];
+  const nextStats = {
+    total: 0,
+    workday: 0,
+    weekend: 0,
+    holiday: 0,
+    makeup: 0,
+  };
 
-  let tc = 0, wc = 0, sec = 0, hc = 0, mc = 0;
+  for (let dayNum = 1; dayNum <= daysInMonth; dayNum += 1) {
+    const date = new Date(currentYear.value, currentMonth.value, dayNum);
+    const dateStr = `${currentYear.value}-${String(currentMonth.value + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+    const type = specials[dateStr] || (isWeekend ? 'weekend' : 'workday');
 
-  for (let d = 1; d <= daysInMonth; d++) {
-    const date = new Date(currentYear.value, currentMonth.value, d);
-    const dateStr = `${currentYear.value}-${String(currentMonth.value + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const dayOfWeek = date.getDay();
-
-    let type: 'workday' | 'weekend' | 'holiday' | 'makeup' = 'workday';
-
-    // 默认逻辑
-    if (dayOfWeek === 0 || dayOfWeek === 6) {
-      type = 'weekend';
-    }
-
-    // 覆盖逻辑
-    if (specials[dateStr]) {
-      type = specials[dateStr];
-    }
-
-    list.push({
-      dateStr,
-      dayNum: d,
-      dayOfWeek,
-      type
-    });
-
-    // 统计
-    tc++;
-    if (type === 'workday') wc++;
-    else if (type === 'weekend') sec++;
-    else if (type === 'holiday') hc++;
-    else if (type === 'makeup') mc++;
+    list.push({ dateStr, dayNum, type });
+    nextStats.total += 1;
+    nextStats[type] += 1;
   }
 
   monthDays.value = list;
-  stats.value = {
-    total: tc,
-    workday: wc,
-    weekend: sec,
-    holiday: hc,
-    makeup: mc
-  };
+  stats.value = nextStats;
 }
 
 async function loadBackups() {
-  if (!currentProjectId.value) return;
+  if (!currentProjectId.value) {
+    return;
+  }
   const calendar = await getProjectCalendar(currentProjectId.value);
-  const allBackups = calendar.backups ? JSON.parse(calendar.backups) : [];
-  backups.value = allBackups.map((item: any) => ({
-    key: item.key,
-    label: item.label,
-  }));
-  if (backups.value.length > 0 && !selectedBackupKey.value) {
-    selectedBackupKey.value = backups.value[backups.value.length - 1]!.key;
+  backups.value = parseBackups(calendar.backups);
+  if (
+    selectedBackupLabel.value &&
+    backups.value.some((item) => item.label === selectedBackupLabel.value)
+  ) {
+    return;
   }
+  selectedBackupLabel.value = backups.value[0]?.label;
 }
 
-function getDayLabel(type: string) {
+async function refreshCalendarPage() {
+  await Promise.all([loadMonthDays(), loadBackups()]);
+}
+
+function getDayLabel(type: DayType) {
   switch (type) {
-    case 'workday': return '工作日';
-    case 'weekend': return '周末';
-    case 'holiday': return '节假日';
-    case 'makeup': return '补班';
-    default: return '';
+    case 'holiday':
+      return '节假日';
+    case 'makeup':
+      return '补班';
+    case 'weekend':
+      return '周末';
+    default:
+      return '工作日';
   }
 }
 
-// 点击日期循环切换状态
-async function toggleDayType(day: any) {
-  if (!currentProjectId.value) return;
-
-  const types: ('workday' | 'weekend' | 'holiday' | 'makeup')[] = ['workday', 'weekend', 'holiday', 'makeup'];
-  const nextIdx = (types.indexOf(day.type) + 1) % types.length;
-  const nextType = types[nextIdx]!;
-
-  day.type = nextType;
-
-  // 保存到 localStorage
-  const projId = currentProjectId.value;
-  const specials = { ...currentSpecialDates.value };
-  specials[day.dateStr] = nextType;
-  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
-  currentSpecialDates.value = specials;
-
-  // 刷新统计
+async function persistSpecialDates(nextSpecialDates: Record<string, DayType>) {
+  if (!currentProjectId.value) {
+    return;
+  }
+  await saveProjectCalendarSpecial(
+    currentProjectId.value,
+    JSON.stringify(nextSpecialDates),
+  );
+  currentSpecialDates.value = nextSpecialDates;
   await loadMonthDays();
 }
 
-// 设为全部工作日
+async function toggleDayType(day: CalendarDay) {
+  const types: DayType[] = ['workday', 'weekend', 'holiday', 'makeup'];
+  const nextType = types[(types.indexOf(day.type) + 1) % types.length]!;
+  const nextSpecialDates = {
+    ...currentSpecialDates.value,
+    [day.dateStr]: nextType,
+  };
+  await persistSpecialDates(nextSpecialDates);
+}
+
 async function setAllWorkday() {
-  if (!currentProjectId.value) return;
-  const projId = currentProjectId.value;
-  const specials = { ...currentSpecialDates.value };
-
-  monthDays.value.forEach(day => {
-    day.type = 'workday';
-    specials[day.dateStr] = 'workday';
+  const nextSpecialDates = { ...currentSpecialDates.value };
+  monthDays.value.forEach((day) => {
+    nextSpecialDates[day.dateStr] = 'workday';
   });
-
-  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
-  currentSpecialDates.value = specials;
-  await loadMonthDays();
+  await persistSpecialDates(nextSpecialDates);
   message.success('当前月份已批量设为全部工作日');
 }
 
-// 恢复默认日历
 async function resetCalendar() {
-  if (!currentProjectId.value) return;
-  const projId = currentProjectId.value;
-  const specials = { ...currentSpecialDates.value };
-
-  monthDays.value.forEach(day => {
-    delete specials[day.dateStr];
+  const nextSpecialDates = { ...currentSpecialDates.value };
+  monthDays.value.forEach((day) => {
+    delete nextSpecialDates[day.dateStr];
   });
-
-  await saveProjectCalendarSpecial(projId, JSON.stringify(specials));
-  currentSpecialDates.value = specials;
-  await loadMonthDays();
-  message.success('当前月份已恢复周末设置');
+  await persistSpecialDates(nextSpecialDates);
+  message.success('当前月份已恢复默认设置');
 }
 
 async function saveBackup() {
-  if (!currentProjectId.value) return;
-  const label = backupLabel.value || `备份${backups.value.length + 1}`;
+  if (!currentProjectId.value) {
+    return;
+  }
+  const label = backupLabel.value.trim();
+  if (!label) {
+    message.warning('请输入备份名称');
+    return;
+  }
   const result = await saveProjectCalendarBackup(
     currentProjectId.value,
     label,
     JSON.stringify(currentSpecialDates.value),
   );
-  const backupsResult = result.backups ? JSON.parse(result.backups) : [];
-  backups.value = backupsResult.map((item: any) => ({ key: item.key, label: item.label }));
-  selectedBackupKey.value = backups.value[backups.value.length - 1]!.key;
+  backups.value = parseBackups(result.backups);
+  selectedBackupLabel.value = label;
   backupLabel.value = '';
   message.success('日历备份已保存');
 }
 
 async function applyBackup() {
-  if (!currentProjectId.value || !selectedBackupKey.value) return;
-  await applyProjectCalendarBackup(currentProjectId.value, selectedBackupKey.value);
-  await loadMonthDays();
-  await loadBackups();
-  const selected = backups.value.find(item => item.key === selectedBackupKey.value);
-  message.success(`已切换到备份：${selected?.label || ''}`);
+  if (!currentProjectId.value || !selectedBackupLabel.value) {
+    return;
+  }
+  await applyProjectCalendarBackup(
+    currentProjectId.value,
+    selectedBackupLabel.value,
+  );
+  await refreshCalendarPage();
+  message.success(`已应用备份：${selectedBackupLabel.value}`);
 }
 
-function openImportModal() {
-  importJson.value = '';
-  importVisible.value = true;
+function triggerImport() {
+  importInputRef.value?.click();
 }
 
-async function handleImport() {
-  if (!currentProjectId.value) return;
+async function handleImportFile(event: Event) {
+  if (!currentProjectId.value) {
+    return;
+  }
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) {
+    return;
+  }
   try {
-    const parsed = JSON.parse(importJson.value);
-    await saveProjectCalendarSpecial(currentProjectId.value, JSON.stringify(parsed));
-    importVisible.value = false;
-    await loadMonthDays();
+    const parsed = JSON.parse(await file.text()) as Record<string, DayType>;
+    await persistSpecialDates(parsed);
     message.success('工作日历导入成功');
   } catch {
-    message.error('导入失败，请检查 JSON 格式');
+    message.error('导入失败，请选择格式正确的 JSON 文件');
+  } finally {
+    input.value = '';
   }
 }
 
-function openExportModal() {
-  if (!currentProjectId.value) return;
-  exportJson.value = JSON.stringify(currentSpecialDates.value || {}, null, 2);
-  exportVisible.value = true;
-}
-
-function copyExport() {
-  navigator.clipboard.writeText(exportJson.value);
-  exportVisible.value = false;
-  message.success('工作日历已复制');
+function exportCalendar() {
+  downloadFileFromBlob({
+    fileName: `${currentProject.value?.code || 'project'}-calendar.json`,
+    source: new Blob(
+      [JSON.stringify(currentSpecialDates.value || {}, null, 2)],
+      { type: 'application/json;charset=utf-8' },
+    ),
+  });
 }
 
 async function changeMonth(delta: number) {
@@ -466,28 +567,31 @@ async function changeMonth(delta: number) {
   let nextYear = currentYear.value;
   if (nextMonth < 0) {
     nextMonth = 11;
-    nextYear--;
+    nextYear -= 1;
   } else if (nextMonth > 11) {
     nextMonth = 0;
-    nextYear++;
+    nextYear += 1;
   }
   currentMonth.value = nextMonth;
   currentYear.value = nextYear;
   await loadMonthDays();
 }
 
-onMounted(() => {
-  loadProjects();
+onMounted(async () => {
+  await loadProjects();
   if (currentProjectId.value) {
-    loadMonthDays();
-    loadBackups();
+    await refreshCalendarPage();
   }
 });
 
-watch(currentProjectId, () => {
-  loadProjects();
-  loadMonthDays();
-  loadBackups();
+watch(currentProjectId, async (projectId, oldProjectId) => {
+  if (projectId === oldProjectId) {
+    return;
+  }
+  await loadProjects();
+  if (projectId) {
+    await refreshCalendarPage();
+  }
 });
 </script>
 
@@ -495,24 +599,46 @@ watch(currentProjectId, () => {
 .mb-4 {
   margin-bottom: 1rem;
 }
+
 .ml-2 {
   margin-left: 0.5rem;
 }
+
 .mr-2 {
   margin-right: 0.5rem;
 }
+
 .font-bold {
   font-weight: 700;
 }
+
 .text-lg {
   font-size: 1.125rem;
 }
+
 .text-secondary {
   color: var(--ant-color-text-description);
 }
+
 .current-project-card {
   background: var(--ant-color-fill-quaternary);
 }
+
+.toolbar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.month-title {
+  min-width: 100px;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
 .backup-row {
   display: flex;
   justify-content: space-between;
@@ -569,12 +695,13 @@ watch(currentProjectId, () => {
   cursor: default;
   background-color: #fafafa;
 }
+
 .day-empty:hover {
   background-color: #fafafa !important;
 }
 
 .day-number {
-  font-weight: bold;
+  font-weight: 700;
   font-size: 16px;
 }
 
@@ -585,10 +712,14 @@ watch(currentProjectId, () => {
   border-radius: 3px;
 }
 
-/* 状态样式颜色及边框 */
+.hidden-input {
+  display: none;
+}
+
 .workday {
   background-color: #e6f7ff;
 }
+
 .workday .day-label {
   color: #1890ff;
   border: 1px solid #91d5ff;
@@ -597,6 +728,7 @@ watch(currentProjectId, () => {
 .weekend {
   background-color: #f6ffed;
 }
+
 .weekend .day-label {
   color: #52c41a;
   border: 1px solid #b7eb8f;
@@ -605,6 +737,7 @@ watch(currentProjectId, () => {
 .holiday {
   background-color: #fff1f0;
 }
+
 .holiday .day-label {
   color: #f5222d;
   border: 1px solid #ffa39e;
@@ -613,8 +746,10 @@ watch(currentProjectId, () => {
 .makeup {
   background-color: #fff7e6;
 }
+
 .makeup .day-label {
   color: #fa8c16;
   border: 1px solid #ffd591;
 }
 </style>
+

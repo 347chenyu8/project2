@@ -1,6 +1,14 @@
 import { requestClient } from '#/api/request';
 
 export namespace WorkinghourCalendarApi {
+  export type DayType = 'holiday' | 'makeup' | 'weekend' | 'workday';
+
+  export interface BackupItem {
+    dates?: Record<string, DayType>;
+    label: string;
+    updateTime?: string;
+  }
+
   export interface ProjectCalendar {
     projectId: number;
     specialDates: string;
@@ -35,6 +43,6 @@ export function saveProjectCalendarBackup(
 export function applyProjectCalendarBackup(projectId: number, backupKey: string) {
   return requestClient.post<WorkinghourCalendarApi.ProjectCalendar>(
     '/workinghour/calendar/apply-backup',
-    { projectId, backupKey },
+    { projectId, label: backupKey },
   );
 }

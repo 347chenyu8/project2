@@ -1,193 +1,80 @@
 <template>
   <div class="p-4">
-    <!-- 查询区 -->
     <a-card class="mb-4" title="我的项目">
-      <a-form layout="vertical" :model="queryParams">
+      <a-form layout="vertical">
         <a-row :gutter="16">
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
+          <a-col :xs="24" :sm="12" :md="8">
             <a-form-item label="项目名称">
               <a-input v-model:value="queryParams.name" placeholder="请输入项目名称" allow-clear />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
+          <a-col :xs="24" :sm="12" :md="8">
             <a-form-item label="项目编号">
               <a-input v-model:value="queryParams.code" placeholder="请输入项目编号" allow-clear />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
+          <a-col :xs="24" :sm="12" :md="8">
             <a-form-item label="客户单位">
-              <a-select v-model:value="queryParams.customerUnit" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.customerUnits" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
+              <a-input v-model:value="queryParams.customerUnit" placeholder="请输入客户单位" allow-clear />
             </a-form-item>
           </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="省份">
-              <a-select v-model:value="queryParams.province" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.provinces" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="所属销售部门">
-              <a-select v-model:value="queryParams.salesDept" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.departments.slice(0, 2)" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="所属交付部门">
-              <a-select v-model:value="queryParams.deliveryDept" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.departments.slice(2, 4)" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="业务类型">
-              <a-select v-model:value="queryParams.businessType" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.businessTypes" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="交付类型">
-              <a-select v-model:value="queryParams.deliveryType" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.deliveryTypes" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="项目阶段">
-              <a-select v-model:value="queryParams.currentPhase" placeholder="请选择" allow-clear>
-                <a-select-option v-for="item in DICTIONARY.phases" :key="item" :value="item">
-                  {{ item }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="金额下限 (万)">
-              <a-input-number v-model:value="queryParams.minAmount" style="width: 100%" placeholder="下限" :min="0" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <a-form-item label="金额上限 (万)">
-              <a-input-number v-model:value="queryParams.maxAmount" style="width: 100%" placeholder="上限" :min="0" />
-            </a-form-item>
-          </a-col>
-          <a-col :xs="24" :sm="12" :md="6" :lg="4">
-            <div style="padding-top: 30px;">
-              <a-space>
-                <a-button type="primary" @click="handleQuery">查询</a-button>
-                <a-button @click="resetQuery">重置</a-button>
-              </a-space>
-            </div>
+          <a-col :span="24">
+            <a-space>
+              <a-button type="primary" :loading="loading" @click="loadProjects">查询</a-button>
+              <a-button @click="resetQuery">重置</a-button>
+            </a-space>
           </a-col>
         </a-row>
       </a-form>
     </a-card>
 
-    <!-- 项目列表 -->
     <a-card>
       <a-table
         :columns="columns"
         :data-source="projects"
-        :row-key="record => record.id"
-        :pagination="{ pageSize: 10 }"
-        :expand-row-by-click="false"
+        :loading="loading"
+        :pagination="false"
+        :row-key="(record) => record.id!"
       >
-        <!-- 行展开插槽 -->
         <template #expandedRowRender="{ record }">
-          <div class="expanded-panel p-3">
-            <h4 class="font-bold mb-3">项目基本信息与阶段流转</h4>
-            <a-descriptions bordered size="small" :column="4" class="mb-4">
-              <a-descriptions-item label="项目负责人">{{ record.leader }}</a-descriptions-item>
-              <a-descriptions-item label="当前阶段">{{ record.currentPhase }}</a-descriptions-item>
-              <a-descriptions-item label="售前激励池">{{ record.preSalesPool }} 元</a-descriptions-item>
-              <a-descriptions-item label="实施激励池">{{ record.implPool }} 元</a-descriptions-item>
-              <a-descriptions-item label="所属销售部门" :span="2">{{ record.salesDept }}</a-descriptions-item>
-              <a-descriptions-item label="所属交付部门" :span="2">{{ record.deliveryDept }}</a-descriptions-item>
-            </a-descriptions>
-            <div class="my-4">
-              <div class="text-secondary font-bold mb-2">阶段流转图：(点击阶段可查看详情)</div>
-              <a-steps :current="getSelectedStepIndex(record)" size="small" style="cursor: pointer;" @change="(index) => handleStepChange(record, index)">
-                <a-step v-for="phase in DICTIONARY.phases" :key="phase" :title="phase" />
-              </a-steps>
-            </div>
-
-            <!-- 阶段详情卡片 -->
-            <a-card size="small" class="mt-4 mb-4" style="border: 1px solid #d9d9d9; background: #fafafa;">
-              <template #title>
-                <span class="font-bold">阶段详情：{{ getSelectedPhase(record) }}</span>
-              </template>
-              <a-tabs size="small">
-                <a-tab-pane key="info" tab="基本信息">
-                  <div v-if="getSelectedPhase(record) === '立项'">
-                    <a-descriptions bordered size="small" :column="2">
-                      <a-descriptions-item label="项目编码">{{ record.code }}</a-descriptions-item>
-                      <a-descriptions-item label="客户单位">{{ record.customerUnit }}</a-descriptions-item>
-                      <a-descriptions-item label="省份">{{ record.province }}</a-descriptions-item>
-                      <a-descriptions-item label="商机类型">必争</a-descriptions-item>
-                      <a-descriptions-item label="业务类型">{{ record.businessType }}</a-descriptions-item>
-                      <a-descriptions-item label="交付类型">{{ record.deliveryType }}</a-descriptions-item>
-                      <a-descriptions-item label="预估金额">{{ record.amount }} 万元</a-descriptions-item>
-                      <a-descriptions-item label="立项时间">{{ record.startDate }}</a-descriptions-item>
-                      <a-descriptions-item label="项目简述" :span="2">
-                        本项目属于{{ record.businessType }}方向的{{ record.deliveryType }}项目，由{{ record.salesDept }}和{{ record.deliveryDept }}共同推进。
-                      </a-descriptions-item>
-                    </a-descriptions>
-                  </div>
-                  <div v-else>
-                    <a-empty description="当前阶段暂未录入具体业务数据" />
-                  </div>
-                </a-tab-pane>
-                <a-tab-pane key="workflow" tab="审批流程">
-                  <div v-if="getSelectedPhase(record) === '立项'">
-                    <a-steps direction="vertical" size="small" :current="3" style="padding: 12px 24px;">
-                      <a-step title="销售发起" description="张三 (已完成 - 2026-05-20 10:00)" />
-                      <a-step title="二级部门负责人审批" description="李四 (已完成 - 2026-05-21 11:30 - 同意立项)" />
-                      <a-step title="部门负责人审批" description="王五 (已完成 - 2026-05-22 14:00 - 同意，予以立项)" />
-                      <a-step title="确认立项" description="系统自动 (已完成)" />
-                    </a-steps>
-                  </div>
-                  <div v-else>
-                    <a-empty description="该阶段暂无审批流程" />
-                  </div>
-                </a-tab-pane>
-              </a-tabs>
-            </a-card>
-
-            <div class="text-right">
+          <div class="expanded-panel">
+            <a-steps :current="getStageIndex(record.bizStatus)" size="small">
+              <a-step
+                v-for="item in PROJECT_STAGE_LIST"
+                :key="item.value"
+                :title="item.label"
+              />
+            </a-steps>
+            <div class="expanded-actions">
               <a-space>
-                <a-button size="small" type="primary" @click="selectAndManage(record)">
-                  管理该计划
+                <a-button type="primary" @click="managePlan(record)">进入项目计划管理</a-button>
+                <a-button
+                  v-if="canProgress(record)"
+                  @click="advanceStage(record)"
+                >
+                  推进到下一阶段
                 </a-button>
               </a-space>
             </div>
           </div>
         </template>
-
-        <!-- 表格操作列 -->
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'currentPhase'">
-            <a-button type="link" class="phase-link" @click="goToPhase(record)">
-              <a-tag color="blue">{{ record.currentPhase }}</a-tag>
-            </a-button>
+          <template v-if="column.key === 'amount'">
+            {{ record.amount }} 万元
           </template>
-          <template v-else-if="column.key === 'amount'">
-            <span>{{ record.amount }} 万元</span>
+          <template v-else-if="column.key === 'bizStatus'">
+            <a-tag color="blue">{{ getStageLabel(record.bizStatus) }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="getStatusColor(record.status)">{{ getStatusLabel(record.status) }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button type="link" size="small" @click="managePlan(record)">管理计划</a-button>
+              <a-button v-if="canProgress(record)" type="link" size="small" @click="advanceStage(record)">
+                推进阶段
+              </a-button>
+            </a-space>
           </template>
         </template>
       </a-table>
@@ -196,172 +83,139 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
+import type { WorkinghourApprovalApi } from '#/api/workinghour/approval';
+
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+
 import {
+  Button as AButton,
   Card as ACard,
+  Col as ACol,
   Form as AForm,
   FormItem as AFormItem,
-  Row as ARow,
-  Col as ACol,
   Input as AInput,
-  Select as ASelect,
-  SelectOption as ASelectOption,
-  InputNumber as AInputNumber,
-  Button as AButton,
+  Row as ARow,
   Space as ASpace,
-  Table as ATable,
-  Tag as ATag,
-  Descriptions as ADescriptions,
-  DescriptionsItem as ADescriptionsItem,
   Steps as ASteps,
   Step as AStep,
-  Tabs as ATabs,
-  TabPane as ATabPane,
-  Empty as AEmpty,
-  message
+  Table as ATable,
+  Tag as ATag,
+  message,
 } from 'ant-design-vue';
-import { projectService, DICTIONARY, type Project } from '../mockData';
+
+import {
+  getMyProjectPage,
+  progressProjectStage,
+} from '#/api/workinghour/approval';
+
+import {
+  PROJECT_STAGE_LIST,
+  getProjectStageIndex,
+  getProjectStageLabel,
+} from './stage';
 import { setCurrentProjectId } from '../utils/context';
 
+const STATUS_MAP: Record<number, { color: string; label: string }> = {
+  '-1': { color: 'default', label: '未开始' },
+  1: { color: 'processing', label: '审批中' },
+  2: { color: 'success', label: '审批通过' },
+  3: { color: 'error', label: '审批驳回' },
+  4: { color: 'warning', label: '已取消' },
+};
+
 const router = useRouter();
+const loading = ref(false);
+const projects = ref<WorkinghourApprovalApi.ProjectApproval[]>([]);
 
 const queryParams = ref({
-  name: '',
   code: '',
-  customerUnit: undefined,
-  province: undefined,
-  salesDept: undefined,
-  deliveryDept: undefined,
-  businessType: undefined,
-  deliveryType: undefined,
-  currentPhase: undefined,
-  minAmount: undefined,
-  maxAmount: undefined
+  name: '',
+  customerUnit: '',
 });
-
-const projects = ref<Project[]>([]);
 
 const columns = [
   { title: '项目名称', dataIndex: 'name', key: 'name' },
   { title: '项目编号', dataIndex: 'code', key: 'code' },
   { title: '客户单位', dataIndex: 'customerUnit', key: 'customerUnit' },
-  { title: '省份', dataIndex: 'province', key: 'province' },
-  { title: '业务类型', dataIndex: 'businessType', key: 'businessType' },
-  { title: '交付类型', dataIndex: 'deliveryType', key: 'deliveryType' },
   { title: '预估金额', dataIndex: 'amount', key: 'amount' },
-  { title: '立项时间', dataIndex: 'startDate', key: 'startDate' },
-  { title: '当前阶段', dataIndex: 'currentPhase', key: 'currentPhase' }
+  { title: '当前阶段', dataIndex: 'bizStatus', key: 'bizStatus' },
+  { title: '审批状态', dataIndex: 'status', key: 'status' },
+  { title: '操作', key: 'action', width: 180 },
 ];
 
-function loadProjects() {
-  let list = projectService.getProjects();
-
-  // 前端过滤模拟
-  if (queryParams.value.name) {
-    list = list.filter(p => p.name.includes(queryParams.value.name));
+async function loadProjects() {
+  loading.value = true;
+  try {
+    const result = await getMyProjectPage({
+      pageNo: 1,
+      pageSize: 100,
+      code: queryParams.value.code || undefined,
+      name: queryParams.value.name || undefined,
+      customerUnit: queryParams.value.customerUnit || undefined,
+    });
+    projects.value = result.list || [];
+  } finally {
+    loading.value = false;
   }
-  if (queryParams.value.code) {
-    list = list.filter(p => p.code.includes(queryParams.value.code));
-  }
-  if (queryParams.value.customerUnit) {
-    list = list.filter(p => p.customerUnit === queryParams.value.customerUnit);
-  }
-  if (queryParams.value.province) {
-    list = list.filter(p => p.province === queryParams.value.province);
-  }
-  if (queryParams.value.salesDept) {
-    list = list.filter(p => p.salesDept === queryParams.value.salesDept);
-  }
-  if (queryParams.value.deliveryDept) {
-    list = list.filter(p => p.deliveryDept === queryParams.value.deliveryDept);
-  }
-  if (queryParams.value.businessType) {
-    list = list.filter(p => p.businessType === queryParams.value.businessType);
-  }
-  if (queryParams.value.deliveryType) {
-    list = list.filter(p => p.deliveryType === queryParams.value.deliveryType);
-  }
-  if (queryParams.value.currentPhase) {
-    list = list.filter(p => p.currentPhase === queryParams.value.currentPhase);
-  }
-  if (queryParams.value.minAmount !== undefined) {
-    list = list.filter(p => p.amount >= queryParams.value.minAmount!);
-  }
-  if (queryParams.value.maxAmount !== undefined) {
-    list = list.filter(p => p.amount <= queryParams.value.maxAmount!);
-  }
-
-  projects.value = list;
-}
-
-function handleQuery() {
-  loadProjects();
 }
 
 function resetQuery() {
   queryParams.value = {
-    name: '',
     code: '',
-    customerUnit: undefined,
-    province: undefined,
-    salesDept: undefined,
-    deliveryDept: undefined,
-    businessType: undefined,
-    deliveryType: undefined,
-    currentPhase: undefined,
-    minAmount: undefined,
-    maxAmount: undefined
+    name: '',
+    customerUnit: '',
   };
   loadProjects();
 }
 
-const selectedPhases = ref<Record<number, string>>({});
+function getStageIndex(bizStatus?: string) {
+  return Math.max(getProjectStageIndex(bizStatus), 0);
+}
 
-function getSelectedPhase(record: any): string {
-  if (!selectedPhases.value[record.id]) {
-    selectedPhases.value[record.id] = record.currentPhase;
+function getStageLabel(bizStatus?: string) {
+  return getProjectStageLabel(bizStatus) || bizStatus || '-';
+}
+
+function getStatusLabel(status?: number) {
+  return STATUS_MAP[status ?? -1]?.label || '未知';
+}
+
+function getStatusColor(status?: number) {
+  return STATUS_MAP[status ?? -1]?.color || 'default';
+}
+
+function canProgress(
+  record: Partial<WorkinghourApprovalApi.ProjectApproval>,
+) {
+  if (!record.bizStatus || record.bizStatus === 'closed') {
+    return false;
   }
-  return selectedPhases.value[record.id] || record.currentPhase || '';
+  if (record.bizStatus === 'initiation') {
+    return record.status === 2;
+  }
+  return getStageIndex(record.bizStatus) < PROJECT_STAGE_LIST.length - 1;
 }
 
-function getSelectedStepIndex(record: any): number {
-  const phase = getSelectedPhase(record);
-  return DICTIONARY.phases.indexOf(phase);
+async function advanceStage(
+  record: Partial<WorkinghourApprovalApi.ProjectApproval>,
+) {
+  if (!record.id) {
+    return;
+  }
+  await progressProjectStage(record.id);
+  message.success('项目阶段已推进');
+  await loadProjects();
 }
 
-function handleStepChange(record: any, index: number) {
-  selectedPhases.value[record.id] = DICTIONARY.phases[index] || '';
-}
-
-function selectAndManage(project: any) {
-  setCurrentProjectId(project.id);
-  message.success(`已选定项目：【${project.name}】，即将前往里程碑管理`);
+function managePlan(
+  record: Partial<WorkinghourApprovalApi.ProjectApproval>,
+) {
+  if (!record.id) {
+    return;
+  }
+  setCurrentProjectId(record.id);
   router.push('/project-plan/milestones');
-}
-
-function goToPhase(project: any) {
-  setCurrentProjectId(project.id);
-  const mapping: Record<string, string> = {
-    '立项': '/project-manage/project-approval',
-    '售前': '/project-manage/pre-sales',
-    '投标': '/project-manage/bidding',
-    '项目交接': '/project-manage/handover',
-    '需求调研': '/project-manage/survey',
-    '预算上报': '/project-manage/budget',
-    '项目实施': '/project-manage/implementation'
-  };
-  const url = mapping[project.currentPhase];
-  if (url) {
-    router.push({
-      path: url,
-      query: {
-        projectId: String(project.id),
-      }
-    });
-  } else {
-    message.info(`结项无特定演示页面`);
-  }
 }
 
 onMounted(() => {
@@ -370,37 +224,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.p-4 {
+  padding: 1rem;
+}
 .mb-4 {
   margin-bottom: 1rem;
 }
-.my-4 {
-  margin-top: 1rem;
-  margin-bottom: 1rem;
-}
-.mt-4 {
-  margin-top: 1rem;
-}
-.mt-6 {
-  margin-top: 1.5rem;
-}
-.p-3 {
-  padding: 0.75rem;
-}
-.mb-3 {
-  margin-bottom: 0.75rem;
-}
-.font-bold {
-  font-weight: 700;
-}
-.text-secondary {
-  color: var(--ant-color-text-description);
-}
 .expanded-panel {
-  background: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
 }
-.phase-link {
-  padding: 0;
+.expanded-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

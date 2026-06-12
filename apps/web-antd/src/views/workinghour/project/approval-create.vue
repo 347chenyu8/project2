@@ -1,0 +1,302 @@
+<template>
+  <div class="p-4">
+    <a-card>
+      <template #title>
+        <div class="header-row">
+          <span>{{ pageTitle }}</span>
+          <a-button @click="goBack">返回</a-button>
+        </div>
+      </template>
+
+      <a-form v-if="formModel" layout="vertical">
+        <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item label="项目编码">
+              <a-input :value="formModel.code" disabled placeholder="保存后自动生成" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请人">
+              <a-input :value="formModel.applicant" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请部门">
+              <a-input :value="formModel.applyDept" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请时间">
+              <a-input :value="formModel.applyTime" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="项目名称" required>
+              <a-input v-model:value="formModel.name" placeholder="请输入项目名称" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="客户单位" required>
+              <a-select v-model:value="formModel.customerUnit" placeholder="请选择客户单位" show-search>
+                <a-select-option v-for="item in DICTIONARY.customerUnits" :key="item" :value="item">
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="省份" required>
+              <a-select v-model:value="formModel.province" placeholder="请选择省份" show-search>
+                <a-select-option v-for="item in DICTIONARY.provinces" :key="item" :value="item">
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="商机类型" required>
+              <a-select v-model:value="formModel.opportunityType" placeholder="请选择商机类型">
+                <a-select-option value="力求">力求</a-select-option>
+                <a-select-option value="必争">必争</a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="业务类型" required>
+              <a-select v-model:value="formModel.bizType" placeholder="请选择业务类型">
+                <a-select-option v-for="item in DICTIONARY.businessTypes" :key="item" :value="item">
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="交付类型" required>
+              <a-select v-model:value="formModel.delType" placeholder="请选择交付类型">
+                <a-select-option v-for="item in DICTIONARY.deliveryTypes" :key="item" :value="item">
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="预估金额（万元）" required>
+              <a-input-number v-model:value="formModel.amount" :min="0" :precision="2" style="width: 100%" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="预计发标时间">
+              <a-input v-model:value="expectedBidTimeValue" type="date" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="竞争对手">
+              <a-input v-model:value="formModel.competitor" placeholder="请输入竞争对手" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="24">
+            <a-form-item label="项目简述" required>
+              <a-textarea v-model:value="formModel.summary" :rows="4" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <div class="footer-actions">
+          <a-button @click="goBack">返回</a-button>
+          <a-button @click="saveForm">保存草稿</a-button>
+          <a-button type="primary" @click="submitForm">提交立项</a-button>
+        </div>
+      </a-form>
+    </a-card>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+import { useUserStore } from '@vben/stores';
+
+import {
+  Button as AButton,
+  Card as ACard,
+  Col as ACol,
+  Form as AForm,
+  FormItem as AFormItem,
+  Input as AInput,
+  InputNumber as AInputNumber,
+  Row as ARow,
+  Select as ASelect,
+  SelectOption as ASelectOption,
+  Textarea as ATextarea,
+  message,
+} from 'ant-design-vue';
+
+import {
+  getProjectApproval,
+  saveProjectApproval,
+  submitProjectApproval,
+  type WorkinghourApprovalApi,
+} from '#/api/workinghour/approval';
+
+import { DICTIONARY } from '../mockData';
+
+const route = useRoute();
+const router = useRouter();
+const userStore = useUserStore();
+const DEFAULT_APPLY_DEPT = DICTIONARY.departments[0] ?? '';
+const DEFAULT_DELIVERY_DEPT = DICTIONARY.departments[2] ?? '';
+
+const approvalId = computed(() => Number(route.query.id));
+const isEdit = computed(() => !Number.isNaN(approvalId.value));
+const pageTitle = computed(() => (isEdit.value ? '编辑立项申请' : '新增立项申请'));
+
+const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(createEmptyForm());
+const expectedBidTimeValue = ref('2026-07-01');
+
+loadForm();
+
+function resolveUserDeptName(userInfo: Record<string, any> | null) {
+  return (
+    userInfo?.deptName ||
+    userInfo?.dept?.name ||
+    userInfo?.departmentName ||
+    userInfo?.department?.name ||
+    DEFAULT_APPLY_DEPT
+  );
+}
+
+function resolveApplicantName(userInfo: Record<string, any> | null) {
+  return userInfo?.nickname || userInfo?.username || '张三';
+}
+
+function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
+  const userInfo = userStore.userInfo as Record<string, any> | null;
+  const applyDept = resolveUserDeptName(userInfo);
+  return {
+    id: undefined,
+    code: '',
+    name: '',
+    customerUnit: '',
+    province: '',
+    salesDept: applyDept,
+    deliveryDept: DEFAULT_DELIVERY_DEPT,
+    amount: 0,
+    applicant: resolveApplicantName(userInfo),
+    applyDept,
+    applyTime: new Date().toLocaleString('sv-SE').replace('T', ' '),
+    bizType: '',
+    delType: '',
+    opportunityType: '',
+    expectedBidTime: '',
+    competitor: '',
+    summary: '',
+    status: -1,
+    bizStatus: 'draft',
+  };
+}
+
+async function loadForm() {
+  if (!isEdit.value) {
+    return;
+  }
+  try {
+    const record = await getProjectApproval(approvalId.value);
+    formModel.value = { ...record };
+    expectedBidTimeValue.value = record.expectedBidTime || '';
+  } catch {
+    message.error('立项单不存在');
+    router.replace('/project-manage/project-approval');
+  }
+}
+
+watch(
+  () => userStore.userInfo,
+  (userInfo) => {
+    if (isEdit.value || !formModel.value) {
+      return;
+    }
+    const nextUserInfo = userInfo as Record<string, any> | null;
+    const applyDept = resolveUserDeptName(nextUserInfo);
+    if (!formModel.value.applicant) {
+      formModel.value.applicant = resolveApplicantName(nextUserInfo);
+    }
+    if (!formModel.value.applyDept) {
+      formModel.value.applyDept = applyDept;
+    }
+    if (!formModel.value.salesDept) {
+      formModel.value.salesDept = applyDept;
+    }
+    if (!formModel.value.deliveryDept) {
+      formModel.value.deliveryDept = DEFAULT_DELIVERY_DEPT;
+    }
+  },
+);
+
+function validateForm() {
+  const data = formModel.value;
+  if (!data) return false;
+  if (
+    !data.name ||
+    !data.customerUnit ||
+    !data.province ||
+    !data.salesDept ||
+    !data.deliveryDept ||
+    !data.bizType ||
+    !data.delType ||
+    !data.opportunityType ||
+    !data.summary ||
+    !data.applicant ||
+    !data.applyDept ||
+    !data.amount ||
+    data.amount <= 0
+  ) {
+    message.warning('请完整填写必填项后再保存或提交');
+    return false;
+  }
+  return true;
+}
+
+function syncDateField() {
+  if (formModel.value) {
+    formModel.value.expectedBidTime = expectedBidTimeValue.value || undefined;
+  }
+}
+
+async function saveForm() {
+  if (!formModel.value) return;
+  syncDateField();
+  const id = await saveProjectApproval(formModel.value);
+  message.success('草稿保存成功');
+  router.replace(`/project-manage/project-approval/create?id=${id}`);
+}
+
+async function submitForm() {
+  if (!validateForm() || !formModel.value) return;
+  syncDateField();
+  const id = await saveProjectApproval(formModel.value);
+  await submitProjectApproval(id);
+  message.success('立项提交成功');
+  router.replace(`/project-manage/project-approval/detail?id=${id}`);
+}
+
+function goBack() {
+  router.push('/project-manage/project-approval');
+}
+</script>
+
+<style scoped>
+.p-4 {
+  padding: 1rem;
+}
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+</style>

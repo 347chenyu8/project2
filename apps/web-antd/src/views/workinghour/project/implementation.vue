@@ -3,27 +3,24 @@
     <a-card class="phase-shell">
       <div class="phase-hero">
         <div>
-          <div class="phase-kicker">项目阶段原型页</div>
+          <div class="phase-kicker">项目阶段页</div>
           <h2 class="phase-title">项目实施</h2>
           <a-typography-paragraph type="secondary" class="phase-copy">
-            页面建设中，当前先保留阶段说明与流程推进按钮，用于整条项目主流程演示。
-          </a-typography-paragraph>
-          <a-typography-paragraph type="secondary" class="phase-copy">
-            正式开发阶段复用框架自带工作流能力。
+            当前页面用于承接项目实施阶段的项目上下文，并提供阶段推进入口。
           </a-typography-paragraph>
         </div>
-        <div class="phase-badge">{{ currentProject?.currentPhase || '项目实施' }}</div>
+        <div class="phase-badge">{{ currentStageLabel || '项目实施' }}</div>
       </div>
 
       <a-descriptions bordered :column="2" class="mb-4">
         <a-descriptions-item label="当前项目">{{ currentProject?.name || '未选择项目' }}</a-descriptions-item>
         <a-descriptions-item label="项目编号">{{ currentProject?.code || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="当前阶段">{{ currentProject?.currentPhase || '-' }}</a-descriptions-item>
+        <a-descriptions-item label="当前阶段">{{ currentStageLabel || '-' }}</a-descriptions-item>
         <a-descriptions-item label="下一阶段">{{ nextPhase || '结项' }}</a-descriptions-item>
       </a-descriptions>
 
       <a-steps :current="currentStepIndex" size="small" class="mb-4">
-        <a-step v-for="item in phases" :key="item" :title="item" />
+        <a-step v-for="item in phases" :key="item.value" :title="item.label" />
       </a-steps>
 
       <div class="phase-actions">
@@ -39,34 +36,51 @@
 <script lang="ts" setup>
 import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+
 import {
-  Card as ACard,
   Button as AButton,
-  TypographyParagraph as ATypographyParagraph,
+  Card as ACard,
   Descriptions as ADescriptions,
   DescriptionsItem as ADescriptionsItem,
-  Steps as ASteps,
   Step as AStep,
+  Steps as ASteps,
+  TypographyParagraph as ATypographyParagraph,
   message,
 } from 'ant-design-vue';
-import { currentProject, currentProjectId, setCurrentProjectId, triggerContextRefresh } from '../utils/context';
-import { DICTIONARY, projectService } from '../mockData';
+
+import { progressProjectStage } from '#/api/workinghour/approval';
+
+import type { ProjectStageValue } from './stage';
+
+import {
+  PROJECT_STAGE_LIST,
+  getNextProjectStage,
+  getProjectStageIndex,
+  getProjectStageLabel,
+} from './stage';
+import {
+  currentProject,
+  currentProjectId,
+  loadCurrentProjectList,
+  setCurrentProjectId,
+} from '../utils/context';
 
 const route = useRoute();
 const router = useRouter();
-const phases = DICTIONARY.phases;
-const title = '项目实施';
+const phases = PROJECT_STAGE_LIST;
+const stageValue: ProjectStageValue = 'implementation';
 
-const currentStepIndex = computed(() => DICTIONARY.phases.indexOf(currentProject.value?.currentPhase || ''));
-const nextPhase = computed(() => {
-  if (currentStepIndex.value === -1 || currentStepIndex.value >= DICTIONARY.phases.length - 1) {
-    return '';
-  }
-  return DICTIONARY.phases[currentStepIndex.value + 1]!;
-});
-const canAdvance = computed(() => {
-  return Boolean(currentProject.value && nextPhase.value && currentProject.value.currentPhase === title);
-});
+const currentStageLabel = computed(
+  () => getProjectStageLabel(currentProject.value?.bizStatus) || '',
+);
+const currentStepIndex = computed(() =>
+  Math.max(getProjectStageIndex(currentProject.value?.bizStatus), 0),
+);
+const nextStage = computed(() => getNextProjectStage(currentProject.value?.bizStatus));
+const nextPhase = computed(() => nextStage.value?.label || '');
+const canAdvance = computed(
+  () => currentProject.value?.bizStatus === stageValue && Boolean(nextStage.value),
+);
 
 function ensureProjectContext() {
   const projectId = Number(route.query.projectId);
@@ -79,22 +93,20 @@ function goBack() {
   router.back();
 }
 
-function advancePhase() {
-  if (!currentProject.value) {
+async function advancePhase() {
+  if (!currentProject.value?.id) {
     message.warning('请先从我的项目进入对应项目');
     return;
   }
-  const updated = projectService.advanceProjectPhase(currentProject.value.id);
-  if (!updated) {
-    message.error('项目不存在');
-    return;
-  }
-  triggerContextRefresh();
-  message.success(nextPhase.value ? `项目已推进到${updated.currentPhase}` : '当前项目已到结项阶段');
+  const nextLabel = nextStage.value?.label || '结项';
+  await progressProjectStage(currentProject.value.id);
+  await loadCurrentProjectList();
+  message.success(`项目已推进到${nextLabel}`);
 }
 
-onMounted(() => {
+onMounted(async () => {
   ensureProjectContext();
+  await loadCurrentProjectList();
 });
 </script>
 

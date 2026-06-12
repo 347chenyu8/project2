@@ -89,3 +89,17 @@ export function submitProjectApproval(id: number) {
     `/workinghour/project-approval/submit?id=${id}`,
   );
 }
+
+export function getMyProjectPage(
+  params: WorkinghourApprovalApi.ProjectApprovalPageReq,
+) {
+  return requestClient.get<
+    WorkinghourApprovalApi.PageResult<WorkinghourApprovalApi.ProjectApproval>
+  >('/workinghour/project-approval/my-page', { params });
+}
+
+export function progressProjectStage(id: number) {
+  return requestClient.post<boolean>(
+    `/workinghour/project-approval/progress-stage?id=${id}`,
+  );
+}

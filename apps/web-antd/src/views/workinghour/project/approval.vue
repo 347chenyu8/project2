@@ -145,10 +145,13 @@ async function resetQuery() {
 }
 
 function navigateToForm(mode: 'create' | 'edit' | 'view', id?: number) {
+  const path =
+    mode === 'view'
+      ? '/project-manage/project-approval/detail'
+      : '/project-manage/project-approval/create';
   router.push({
-    path: '/project-manage/project-approval-form',
+    path,
     query: {
-      mode,
       ...(id ? { id: String(id) } : {}),
     },
   });
