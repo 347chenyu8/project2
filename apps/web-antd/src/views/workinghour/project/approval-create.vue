@@ -86,7 +86,7 @@
           </a-col>
           <a-col :span="12">
             <a-form-item label="预计发标时间">
-              <a-input v-model:value="expectedBidTimeValue" type="date" />
+              <a-date-picker v-model:value="expectedBidTimeValue" value-format="YYYY-MM-DD" placeholder="请选择预计发标时间" style="width: 100%" />
             </a-form-item>
           </a-col>
           <a-col :span="24">
@@ -95,14 +95,14 @@
             </a-form-item>
           </a-col>
           <a-col :span="24">
-            <a-form-item label="项目简述" required>
+            <a-form-item label="项目简述">
               <a-textarea v-model:value="formModel.summary" :rows="4" />
             </a-form-item>
           </a-col>
         </a-row>
         <div class="footer-actions">
           <a-button @click="goBack">返回</a-button>
-          <a-button @click="saveForm">保存草稿</a-button>
+          <a-button @click="saveForm">保存</a-button>
           <a-button type="primary" @click="submitForm">提交立项</a-button>
         </div>
       </a-form>
@@ -120,6 +120,7 @@ import {
   Button as AButton,
   Card as ACard,
   Col as ACol,
+  DatePicker as ADatePicker,
   Form as AForm,
   FormItem as AFormItem,
   Input as AInput,
@@ -151,7 +152,36 @@ const isEdit = computed(() => !Number.isNaN(approvalId.value));
 const pageTitle = computed(() => (isEdit.value ? '编辑立项申请' : '新增立项申请'));
 
 const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(createEmptyForm());
-const expectedBidTimeValue = ref('2026-07-01');
+const expectedBidTimeValue = ref('');
+
+/** 将后端返回的时间戳、数组或字符串统一转为 YYYY-MM-DD */
+function toDateStr(value: any): string {
+  if (value === undefined || value === null || value === '') return '';
+  if (Array.isArray(value) && value.length >= 3) {
+    const y = String(value[0]).padStart(4, '0');
+    const m = String(value[1]).padStart(2, '0');
+    const d = String(value[2]).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+  const num = Number(str);
+  if (!isNaN(num) && num > 1000000000000) return toDateStr(num);
+  return '';
+}
+
+/** 格式化 applyTime 用于展示（支持数组、时间戳、字符串） */
+function fmtDisplayDate(value: any): string {
+  return toDateStr(value) || String(value ?? '');
+}
 
 loadForm();
 
@@ -201,8 +231,12 @@ async function loadForm() {
   }
   try {
     const record = await getProjectApproval(approvalId.value);
-    formModel.value = { ...record };
-    expectedBidTimeValue.value = record.expectedBidTime || '';
+    formModel.value = {
+      ...record,
+      applyTime: toDateStr(record.applyTime) || record.applyTime,
+      expectedBidTime: undefined, // 用 expectedBidTimeValue 单独控制
+    };
+    expectedBidTimeValue.value = toDateStr(record.expectedBidTime);
   } catch {
     message.error('立项单不存在');
     router.replace('/project-manage/project-approval');
@@ -244,7 +278,6 @@ function validateForm() {
     !data.bizType ||
     !data.delType ||
     !data.opportunityType ||
-    !data.summary ||
     !data.applicant ||
     !data.applyDept ||
     !data.amount ||
@@ -263,11 +296,11 @@ function syncDateField() {
 }
 
 async function saveForm() {
-  if (!formModel.value) return;
+  if (!validateForm() || !formModel.value) return;
   syncDateField();
-  const id = await saveProjectApproval(formModel.value);
-  message.success('草稿保存成功');
-  router.replace(`/project-manage/project-approval/create?id=${id}`);
+  await saveProjectApproval(formModel.value);
+  message.success('保存成功');
+  router.push('/project-manage/project-approval');
 }
 
 async function submitForm() {

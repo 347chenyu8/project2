@@ -3,47 +3,124 @@
     <a-card>
       <template #title>
         <div class="header-row">
-          <span>立项详情</span>
-          <a-space>
-            <a-button v-if="record?.processInstanceId" type="primary" ghost @click="openProcessDetail">
-              查看流程详情
-            </a-button>
-            <a-button @click="goBack">返回</a-button>
-          </a-space>
+          <span>查看立项申请</span>
+          <a-button @click="goBack">返回</a-button>
         </div>
       </template>
 
-      <a-descriptions v-if="record" bordered :column="2">
-        <a-descriptions-item label="项目编码">{{ record.code || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="当前审批状态">{{ statusText }}</a-descriptions-item>
-        <a-descriptions-item label="项目名称">{{ record.name }}</a-descriptions-item>
-        <a-descriptions-item label="业务阶段">{{ bizStatusText }}</a-descriptions-item>
-        <a-descriptions-item label="客户单位">{{ record.customerUnit }}</a-descriptions-item>
-        <a-descriptions-item label="省份">{{ record.province }}</a-descriptions-item>
-        <a-descriptions-item label="销售部门">{{ record.salesDept }}</a-descriptions-item>
-        <a-descriptions-item label="交付部门">{{ record.deliveryDept }}</a-descriptions-item>
-        <a-descriptions-item label="申请人">{{ record.applicant }}</a-descriptions-item>
-        <a-descriptions-item label="申请部门">{{ record.applyDept }}</a-descriptions-item>
-        <a-descriptions-item label="业务类型">{{ record.bizType }}</a-descriptions-item>
-        <a-descriptions-item label="交付类型">{{ record.delType }}</a-descriptions-item>
-        <a-descriptions-item label="商机类型">{{ record.opportunityType }}</a-descriptions-item>
-        <a-descriptions-item label="预估金额">{{ record.amount }} 万元</a-descriptions-item>
-        <a-descriptions-item label="预计发标时间">{{ record.expectedBidTime || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="流程实例">{{ record.processInstanceId || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="竞争对手" :span="2">{{ record.competitor || '-' }}</a-descriptions-item>
-        <a-descriptions-item label="项目简述" :span="2">{{ record.summary }}</a-descriptions-item>
-      </a-descriptions>
+      <a-tabs v-model:activeKey="activeTab">
+        <a-tab-pane key="detail" tab="立项详情">
+          <a-form v-if="record" layout="vertical">
+            <a-row :gutter="16">
+              <a-col :span="12">
+                <a-form-item label="项目编码">
+                  <a-input :value="record.code" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请人">
+                  <a-input :value="record.applicant" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请部门">
+                  <a-input :value="record.applyDept" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请时间">
+                  <a-input :value="record.applyTime" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="项目名称">
+                  <a-input :value="record.name" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="客户单位">
+                  <a-select :value="record.customerUnit" disabled>
+                    <a-select-option v-for="item in DICTIONARY.customerUnits" :key="item" :value="item">
+                      {{ item }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="省份">
+                  <a-select :value="record.province" disabled>
+                    <a-select-option v-for="item in DICTIONARY.provinces" :key="item" :value="item">
+                      {{ item }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="商机类型">
+                  <a-select :value="record.opportunityType" disabled>
+                    <a-select-option value="力求">力求</a-select-option>
+                    <a-select-option value="必争">必争</a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="业务类型">
+                  <a-select :value="record.bizType" disabled>
+                    <a-select-option v-for="item in DICTIONARY.businessTypes" :key="item" :value="item">
+                      {{ item }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="交付类型">
+                  <a-select :value="record.delType" disabled>
+                    <a-select-option v-for="item in DICTIONARY.deliveryTypes" :key="item" :value="item">
+                      {{ item }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="预估金额（万元）">
+                  <a-input-number :value="record.amount" disabled style="width: 100%" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="预计发标时间">
+                  <a-date-picker :value="toDateStr(record.expectedBidTime)" disabled style="width: 100%" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="24">
+                <a-form-item label="竞争对手">
+                  <a-input :value="record.competitor" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="24">
+                <a-form-item label="项目简述">
+                  <a-textarea :value="record.summary" :rows="4" disabled />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </a-form>
+        </a-tab-pane>
 
-      <a-card v-if="activityNodes.length" class="mt-4" title="审批时间线" size="small">
-        <a-steps direction="vertical" :current="activityNodes.length - 1">
-          <a-step
-            v-for="node in activityNodes"
-            :key="node.id"
-            :title="node.name"
-            :description="buildNodeDescription(node)"
-          />
-        </a-steps>
-      </a-card>
+        <a-tab-pane key="timeline" tab="审批时间线">
+          <div v-if="activityNodes.length" class="p-4">
+            <a-steps direction="vertical" :current="activityNodes.length - 1">
+              <a-step
+                v-for="node in activityNodes"
+                :key="node.id"
+                :title="node.name"
+                :description="buildNodeDescription(node)"
+              />
+            </a-steps>
+          </div>
+          <div v-else class="timeline-empty p-4">
+            暂无审批时间线数据
+          </div>
+        </a-tab-pane>
+      </a-tabs>
     </a-card>
   </div>
 </template>
@@ -57,16 +134,28 @@ import { useRoute, useRouter } from 'vue-router';
 import {
   Button as AButton,
   Card as ACard,
-  Descriptions as ADescriptions,
-  DescriptionsItem as ADescriptionsItem,
+  Col as ACol,
+  DatePicker as ADatePicker,
+  Form as AForm,
+  FormItem as AFormItem,
+  Input as AInput,
+  InputNumber as AInputNumber,
+  Row as ARow,
+  Select as ASelect,
+  SelectOption as ASelectOption,
   Space as ASpace,
-  Steps as ASteps,
   Step as AStep,
+  Steps as ASteps,
+  TabPane as ATabPane,
+  Tabs as ATabs,
+  Textarea as ATextarea,
   message,
 } from 'ant-design-vue';
 
 import { getApprovalDetail } from '#/api/bpm/processInstance';
 import { getProjectApproval, type WorkinghourApprovalApi } from '#/api/workinghour/approval';
+
+import { DICTIONARY } from '../mockData';
 
 const STATUS_MAP: Record<number, string> = {
   '-1': '未开始',
@@ -91,16 +180,37 @@ const BIZ_STATUS_MAP: Record<string, string> = {
 const route = useRoute();
 const router = useRouter();
 
+const activeTab = ref('detail');
 const record = ref<WorkinghourApprovalApi.ProjectApproval>();
 const activityNodes = ref<BpmProcessInstanceApi.ApprovalNodeInfo[]>([]);
-const approvalId = Number(route.query.id);
 
-const statusText = computed(() => STATUS_MAP[record.value?.status ?? -1] || '未知');
-const bizStatusText = computed(() => BIZ_STATUS_MAP[record.value?.bizStatus || 'draft'] || record.value?.bizStatus || '-');
+function toDateStr(value: any): string {
+  if (value === undefined || value === null || value === '') return '';
+  if (Array.isArray(value) && value.length >= 3) {
+    const y = String(value[0]).padStart(4, '0');
+    const m = String(value[1]).padStart(2, '0');
+    const d = String(value[2]).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+  const num = Number(str);
+  if (!isNaN(num) && num > 1000000000000) return toDateStr(num);
+  return '';
+}
 
 loadDetail();
 
 async function loadDetail() {
+  const approvalId = Number(route.query.id);
   if (Number.isNaN(approvalId)) {
     router.replace('/project-manage/project-approval');
     return;
@@ -125,16 +235,6 @@ function buildNodeDescription(node: BpmProcessInstanceApi.ApprovalNodeInfo) {
   return [users || '待处理', node.startTime || '', node.endTime || ''].filter(Boolean).join(' | ');
 }
 
-function openProcessDetail() {
-  if (!record.value?.processInstanceId) return;
-  router.push({
-    name: 'BpmProcessInstanceDetail',
-    query: {
-      id: record.value.processInstanceId,
-    },
-  });
-}
-
 function goBack() {
   router.push('/project-manage/project-approval');
 }
@@ -144,12 +244,13 @@ function goBack() {
 .p-4 {
   padding: 1rem;
 }
-.mt-4 {
-  margin-top: 1rem;
-}
 .header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.timeline-empty {
+  text-align: center;
+  color: #999;
 }
 </style>

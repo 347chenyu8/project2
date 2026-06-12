@@ -167,32 +167,17 @@
       <a-card class="mb-4" size="small" title="日历备份">
         <div class="backup-row">
           <a-space wrap>
-            <a-select
-              v-model:value="selectedBackupLabel"
-              style="width: 220px"
-              placeholder="请选择备份"
-              allow-clear
-            >
-              <a-select-option
-                v-for="item in backups"
-                :key="item.label"
-                :value="item.label"
-              >
-                {{ item.label }}
-              </a-select-option>
-            </a-select>
-            <a-button :disabled="!selectedBackupLabel" @click="applyBackup">
-              应用备份
-            </a-button>
-          </a-space>
-          <a-space wrap>
-            <a-input
+            <span class="text-secondary">备份管理：</span>
+            <a-auto-complete
               v-model:value="backupLabel"
-              style="width: 200px"
-              placeholder="输入备份名称"
+              :options="autoCompleteOptions"
+              style="width: 300px"
+              placeholder="输入新备份名称或从下拉菜单选择已有备份"
+              allow-clear
+              @select="handleSelectBackup"
             />
             <a-button type="primary" @click="saveBackup">
-              保存或覆盖备份
+              保存备份
             </a-button>
           </a-space>
         </div>
@@ -248,14 +233,14 @@ import type { WorkinghourCalendarApi } from '#/api/workinghour/calendar';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { downloadFileFromBlob } from '@vben/utils';
-
 import {
+  AutoComplete as AAutoComplete,
   Badge as ABadge,
   Button as AButton,
   Card as ACard,
   Col as ACol,
   Input as AInput,
+  Modal,
   Result as AResult,
   Row as ARow,
   Select as ASelect,
@@ -315,6 +300,25 @@ const stats = ref({
   holiday: 0,
   makeup: 0,
 });
+
+const autoCompleteOptions = computed(() => {
+  return backups.value.map((item) => ({ value: item.label }));
+});
+
+async function handleSelectBackup(val: string) {
+  Modal.confirm({
+    title: '提示',
+    content: `是否应用备份 "${val}" 的日历数据？`,
+    okText: '确定',
+    cancelText: '取消',
+    onOk: async () => {
+      await applyProjectCalendarBackup(currentProjectId.value!, val);
+      await refreshCalendarPage();
+      message.success(`已成功应用备份：${val}`);
+    },
+    onCancel: () => {}
+  });
+}
 
 const firstDayOffset = computed(() => {
   const day = new Date(currentYear.value, currentMonth.value, 1).getDay();
@@ -516,17 +520,7 @@ async function saveBackup() {
   message.success('日历备份已保存');
 }
 
-async function applyBackup() {
-  if (!currentProjectId.value || !selectedBackupLabel.value) {
-    return;
-  }
-  await applyProjectCalendarBackup(
-    currentProjectId.value,
-    selectedBackupLabel.value,
-  );
-  await refreshCalendarPage();
-  message.success(`已应用备份：${selectedBackupLabel.value}`);
-}
+
 
 function triggerImport() {
   importInputRef.value?.click();

@@ -4,10 +4,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/project-manage',
     name: 'WorkingHourProjectManage',
+    redirect: '/project-manage/my-project',
     meta: {
       title: '项目管理',
       hideInMenu: true,
-      redirect: '/project-manage/my-project',
     },
     children: [
       {
@@ -107,10 +107,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/project-plan',
     name: 'WorkingHourProjectPlan',
+    redirect: '/project-plan/milestones',
     meta: {
       title: '项目计划',
       hideInMenu: true,
-      redirect: '/project-plan/milestones',
     },
     children: [
       {
@@ -163,10 +163,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/task-manage',
     name: 'WorkingHourTaskManage',
+    redirect: '/task-manage/publish',
     meta: {
       title: '任务管理',
       hideInMenu: true,
-      redirect: '/task-manage/publish',
     },
     children: [
       {
@@ -229,10 +229,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/workinghour-statistics',
     name: 'WorkingHourStatistics',
+    redirect: '/workinghour-statistics/dashboard',
     meta: {
       title: '统计分析',
       hideInMenu: true,
-      redirect: '/workinghour-statistics/dashboard',
     },
     children: [
       {

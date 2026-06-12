@@ -28,6 +28,20 @@
       </a-form>
     </a-card>
 
+    <a-card v-if="selectedProject" class="mb-4" :title="`项目阶段流转图 - ${selectedProject.name}`">
+      <div style="padding: 16px 0;">
+        <a-steps :current="getStageIndex(selectedProject.bizStatus)" size="small">
+          <a-step
+            v-for="item in PROJECT_STAGE_LIST"
+            :key="item.value"
+            :title="item.label"
+            style="cursor: pointer"
+            @click="goToStageDetail(selectedProject, item.value)"
+          />
+        </a-steps>
+      </div>
+    </a-card>
+
     <a-card>
       <a-table
         :columns="columns"
@@ -43,6 +57,8 @@
                 v-for="item in PROJECT_STAGE_LIST"
                 :key="item.value"
                 :title="item.label"
+                style="cursor: pointer"
+                @click="goToStageDetail(record, item.value)"
               />
             </a-steps>
             <div class="expanded-actions">
@@ -58,7 +74,7 @@
             </div>
           </div>
         </template>
-        <template #bodyCell="{ column, record }">
+        <template #bodyCell="{ column, record, text }">
           <template v-if="column.key === 'amount'">
             {{ record.amount }} 万元
           </template>
@@ -70,11 +86,15 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
+              <a-button type="link" size="small" @click="selectedProject = record">查看流转图</a-button>
               <a-button type="link" size="small" @click="managePlan(record)">管理计划</a-button>
               <a-button v-if="canProgress(record)" type="link" size="small" @click="advanceStage(record)">
                 推进阶段
               </a-button>
             </a-space>
+          </template>
+          <template v-else>
+            {{ text }}
           </template>
         </template>
       </a-table>
@@ -127,6 +147,7 @@ const STATUS_MAP: Record<number, { color: string; label: string }> = {
 const router = useRouter();
 const loading = ref(false);
 const projects = ref<WorkinghourApprovalApi.ProjectApproval[]>([]);
+const selectedProject = ref<WorkinghourApprovalApi.ProjectApproval | null>(null);
 
 const queryParams = ref({
   code: '',
@@ -140,8 +161,8 @@ const columns = [
   { title: '客户单位', dataIndex: 'customerUnit', key: 'customerUnit' },
   { title: '预估金额', dataIndex: 'amount', key: 'amount' },
   { title: '当前阶段', dataIndex: 'bizStatus', key: 'bizStatus' },
-  { title: '审批状态', dataIndex: 'status', key: 'status' },
-  { title: '操作', key: 'action', width: 180 },
+  { title: '状态', dataIndex: 'status', key: 'status' },
+  { title: '操作', key: 'action', width: 240 },
 ];
 
 async function loadProjects() {
@@ -154,7 +175,10 @@ async function loadProjects() {
       name: queryParams.value.name || undefined,
       customerUnit: queryParams.value.customerUnit || undefined,
     });
-    projects.value = result.list || [];
+    projects.value = result.list || result.records || [];
+    if (projects.value.length > 0 && !selectedProject.value) {
+      selectedProject.value = projects.value[0];
+    }
   } finally {
     loading.value = false;
   }
@@ -167,6 +191,32 @@ function resetQuery() {
     customerUnit: '',
   };
   loadProjects();
+}
+
+function goToStageDetail(record: WorkinghourApprovalApi.ProjectApproval, stageValue: string) {
+  if (stageValue === 'initiation' || stageValue === 'closed') {
+    router.push({
+      path: '/project-manage/project-approval/detail',
+      query: { id: String(record.id) },
+    });
+    return;
+  }
+  const pathMap: Record<string, string> = {
+    pre_sales: 'pre-sales',
+    bidding: 'bidding',
+    handover: 'handover',
+    survey: 'survey',
+    budget: 'budget',
+    implementation: 'implementation',
+  };
+  const pathSegment = pathMap[stageValue];
+  if (pathSegment) {
+    setCurrentProjectId(record.id!);
+    router.push({
+      path: `/project-manage/${pathSegment}`,
+      query: { projectId: String(record.id) },
+    });
+  }
 }
 
 function getStageIndex(bizStatus?: string) {
@@ -206,6 +256,9 @@ async function advanceStage(
   await progressProjectStage(record.id);
   message.success('项目阶段已推进');
   await loadProjects();
+  if (selectedProject.value && selectedProject.value.id === record.id) {
+    selectedProject.value = projects.value.find(p => p.id === record.id) || null;
+  }
 }
 
 function managePlan(

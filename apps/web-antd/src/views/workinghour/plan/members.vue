@@ -91,7 +91,9 @@
     <a-modal
       v-model:visible="editModalVisible"
       title="编辑项目成员"
-      width="800px"
+      width="50vw"
+      :body-style="{ maxHeight: '80vh', overflow: 'auto', padding: '16px 24px' }"
+      :style="{ top: '8vh' }"
       @ok="handleSaveMembers"
       @cancel="editModalVisible = false"
       :confirm-loading="saving"
@@ -172,10 +174,11 @@ import {
   message,
 } from 'ant-design-vue';
 
+import { getSimpleDeptList } from '#/api/system/dept/index';
+import { getUserPage } from '#/api/system/user/index';
 import {
   batchSaveProjectMembers,
   getProjectMemberList,
-  getUserTree,
 } from '#/api/workinghour/member';
 
 import {
@@ -331,13 +334,116 @@ function goToMyProjects() {
 
 let cachedFullTree: WorkinghourMemberApi.UserTreeNode[] | null = null;
 
+async function fetchAllUsers(): Promise<any[]> {
+  const users: any[] = [];
+  let pageNo = 1;
+  const pageSize = 100;
+  let total = 0;
+  do {
+    const res = await getUserPage({ pageNo, pageSize });
+    if (res && (res.list || res.records)) {
+      const items = res.list || res.records || [];
+      users.push(...items);
+      total = res.total || 0;
+    } else {
+      break;
+    }
+    pageNo++;
+  } while (users.length < total);
+  return users;
+}
+
+function cleanEmptyDeptNodes(nodes: any[]): any[] {
+  const result: any[] = [];
+  for (const node of nodes) {
+    if (node.isLeaf) {
+      result.push(node);
+    } else if (node.children && node.children.length > 0) {
+      const cleanedChildren = cleanEmptyDeptNodes(node.children);
+      if (cleanedChildren.length > 0) {
+        result.push({ ...node, children: cleanedChildren });
+      }
+    }
+  }
+  return result;
+}
+
 async function openEditModal() {
-  cachedFullTree = await getUserTree();
-  sourceTree.value = filterTreeExcluding(cachedFullTree, currentMemberUserIds.value);
-  targetTree.value = filterTreeForTarget(cachedFullTree, currentMemberUserIds.value);
-  checkedSourceKeys.value = [];
-  checkedTargetKeys.value = [];
-  editModalVisible.value = true;
+  saving.value = false;
+  try {
+    const depts = await getSimpleDeptList();
+    const users = await fetchAllUsers();
+    
+    // Build tree
+    const deptMap: Record<number, any> = {};
+    const rootDepts: any[] = [];
+    
+    // 1. Create dept nodes
+    for (const dept of depts) {
+      if (dept.id) {
+        deptMap[dept.id] = {
+          key: `dept-${dept.id}`,
+          title: dept.name,
+          isLeaf: false,
+          selectable: false,
+          disableCheckbox: true,
+          parentId: dept.parentId,
+          children: []
+        };
+      }
+    }
+    
+    // 2. Build dept hierarchy
+    for (const deptIdStr in deptMap) {
+      const deptNode = deptMap[deptIdStr];
+      const pId = deptNode.parentId;
+      if (pId && deptMap[pId]) {
+        deptMap[pId].children.push(deptNode);
+      } else {
+        rootDepts.push(deptNode);
+      }
+    }
+    
+    // 3. Put users into depts
+    const unassignedUserNodes: any[] = [];
+    for (const user of users) {
+      const userNode = {
+        key: `user-${user.id}`,
+        title: user.nickname || user.username,
+        isLeaf: true,
+        selectable: true
+      };
+      if (user.deptId && deptMap[user.deptId]) {
+        deptMap[user.deptId].children.push(userNode);
+      } else {
+        unassignedUserNodes.push(userNode);
+      }
+    }
+    
+    // 4. Handle other category
+    if (unassignedUserNodes.length > 0) {
+      rootDepts.push({
+        key: 'dept-other',
+        title: '其他',
+        isLeaf: false,
+        selectable: false,
+        disableCheckbox: true,
+        children: unassignedUserNodes
+      });
+    }
+    
+    // 5. Clean empty depts
+    const fullTree = cleanEmptyDeptNodes(rootDepts);
+    cachedFullTree = fullTree;
+    
+    sourceTree.value = filterTreeExcluding(fullTree, currentMemberUserIds.value);
+    targetTree.value = filterTreeForTarget(fullTree, currentMemberUserIds.value);
+    checkedSourceKeys.value = [];
+    checkedTargetKeys.value = [];
+    editModalVisible.value = true;
+  } catch (e: any) {
+    message.error('加载组织架构失败: ' + (e.message || e));
+  }
 }
 
 function getCheckedUserKeys(checked: any): string[] {
@@ -450,18 +556,21 @@ watch(currentProjectId, async () => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 360px;
+  min-height: 520px;
+  font-size: 14px;
 }
 .transfer-panel-header {
-  padding: 8px 12px;
+  padding: 10px 16px;
   font-weight: 600;
+  font-size: 15px;
   border-bottom: 1px solid var(--ant-color-border);
   background: var(--ant-color-fill-quaternary);
 }
 .transfer-panel-body {
   flex: 1;
   overflow: auto;
-  padding: 8px;
+  padding: 12px;
+  font-size: 14px;
 }
 .transfer-actions {
   display: flex;
@@ -476,5 +585,12 @@ watch(currentProjectId, async () => {
   justify-content: center;
   height: 100%;
   color: var(--ant-color-text-description);
+}
+
+:deep(.transfer-panel-body .ant-tree) {
+  font-size: 14px;
+}
+:deep(.transfer-panel-body .ant-tree-title) {
+  font-size: 14px;
 }
 </style>
