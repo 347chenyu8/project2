@@ -88,7 +88,7 @@
               </a-col>
               <a-col :span="12">
                 <a-form-item label="预计发标时间">
-                  <a-date-picker :value="toDateStr(record.expectedBidTime)" disabled style="width: 100%" />
+                  <a-input :value="toDateStr(record.expectedBidTime)" disabled />
                 </a-form-item>
               </a-col>
               <a-col :span="24">
@@ -128,14 +128,13 @@
 <script lang="ts" setup>
 import type { BpmProcessInstanceApi } from '#/api/bpm/processInstance';
 
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
   Button as AButton,
   Card as ACard,
   Col as ACol,
-  DatePicker as ADatePicker,
   Form as AForm,
   FormItem as AFormItem,
   Input as AInput,
@@ -157,30 +156,16 @@ import { getProjectApproval, type WorkinghourApprovalApi } from '#/api/workingho
 
 import { DICTIONARY } from '../mockData';
 
-const STATUS_MAP: Record<number, string> = {
-  '-1': '未开始',
-  1: '审批中',
-  2: '审批通过',
-  3: '审批驳回',
-  4: '已取消',
-};
-
-const BIZ_STATUS_MAP: Record<string, string> = {
-  draft: '草稿',
-  initiation: '立项',
-  pre_sales: '售前',
-  bidding: '投标',
-  handover: '项目交接',
-  survey: '需求调研',
-  budget: '预算上报',
-  implementation: '项目实施',
-  closed: '结项',
-};
+const props = defineProps<{ id: string }>();
 
 const route = useRoute();
 const router = useRouter();
 
+// 嵌入式（BPM 审批详情内嵌）时传 props.id，独立访问时走 route.query.id
+const approvalId = computed(() => Number(props.id || route.query.id));
+
 const activeTab = ref('detail');
+const loading = ref(false);
 const record = ref<WorkinghourApprovalApi.ProjectApproval>();
 const activityNodes = ref<BpmProcessInstanceApi.ApprovalNodeInfo[]>([]);
 
@@ -207,23 +192,19 @@ function toDateStr(value: any): string {
   return '';
 }
 
-loadDetail();
-
 async function loadDetail() {
-  const approvalId = Number(route.query.id);
-  if (Number.isNaN(approvalId)) {
-    router.replace('/project-manage/project-approval');
-    return;
-  }
+  if (Number.isNaN(approvalId.value)) return;
+  loading.value = true;
   try {
-    record.value = await getProjectApproval(approvalId);
+    record.value = await getProjectApproval(approvalId.value);
     if (record.value.processInstanceId) {
       const detail = await getApprovalDetail({ processInstanceId: record.value.processInstanceId });
       activityNodes.value = detail.activityNodes || [];
     }
   } catch {
     message.error('加载立项详情失败');
-    router.replace('/project-manage/project-approval');
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -236,8 +217,12 @@ function buildNodeDescription(node: BpmProcessInstanceApi.ApprovalNodeInfo) {
 }
 
 function goBack() {
-  router.push('/project-manage/project-approval');
+  router.push('/workinghour/project/approval');
 }
+
+onMounted(() => {
+  loadDetail();
+});
 </script>
 
 <style scoped>

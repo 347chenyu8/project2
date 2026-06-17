@@ -329,7 +329,7 @@ function clearContext() {
 }
 
 function goToMyProjects() {
-  router.push('/project-manage/my-project');
+  router.push('/workinghour/project/my');
 }
 
 let cachedFullTree: WorkinghourMemberApi.UserTreeNode[] | null = null;

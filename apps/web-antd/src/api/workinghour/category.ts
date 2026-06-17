@@ -32,3 +32,9 @@ export function deleteTaskCategory(id: number) {
     `/workinghour/task-category/delete?id=${id}`,
   );
 }
+
+export function getCategorySimpleList() {
+  return requestClient.get<WorkinghourCategoryApi.TaskCategory[]>(
+    '/workinghour/task-category/simple-list',
+  );
+}

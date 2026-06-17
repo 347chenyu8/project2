@@ -1,28 +1,5 @@
 <template>
   <div class="p-4">
-    <a-row :gutter="16" class="mb-4">
-      <a-col :span="6">
-        <a-card size="small">
-          <a-statistic title="本月发布任务" :value="stats.publishedCount" suffix="个" />
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card size="small">
-          <a-statistic title="已完成任务" :value="stats.completedCount" suffix="个" :value-style="{ color: '#52c41a' }" />
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card size="small">
-          <a-statistic title="预估总工时" :value="stats.totalEstimatedHours" suffix="小时" :value-style="{ color: '#1890ff' }" />
-        </a-card>
-      </a-col>
-      <a-col :span="6">
-        <a-card size="small">
-          <a-statistic title="预估激励" :value="stats.estimatedIncentive" suffix="元" :value-style="{ color: '#fa8c16' }" />
-        </a-card>
-      </a-col>
-    </a-row>
-
     <a-card class="mb-4" title="任务发布管理">
       <a-form layout="vertical" :model="queryParams">
         <a-row :gutter="16">
@@ -41,22 +18,20 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="任务类型">
-              <a-select v-model:value="queryParams.taskType" placeholder="请选择" allow-clear>
-                <a-select-option value="售前任务">售前任务</a-select-option>
-                <a-select-option value="实施任务">实施任务</a-select-option>
+            <a-form-item label="任务分类">
+              <a-select v-model:value="queryParams.taskCategoryId" placeholder="请选择" allow-clear>
+                <a-select-option v-for="item in categoryList" :key="item.id" :value="item.id">
+                  {{ item.name }}
+                </a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
           <a-col :xs="24" :sm="12" :md="8" :lg="6">
-            <a-form-item label="流程状态">
-              <a-select v-model:value="queryParams.status" placeholder="请选择" allow-clear>
-                <a-select-option value="待认领">待认领</a-select-option>
-                <a-select-option value="待确认工时">待确认工时</a-select-option>
-                <a-select-option value="进行中">进行中</a-select-option>
-                <a-select-option value="待评价">待评价</a-select-option>
-                <a-select-option value="已完成">已完成</a-select-option>
-                <a-select-option value="已退回">已退回</a-select-option>
+            <a-form-item label="发布方式">
+              <a-select v-model:value="queryParams.publishMethod" placeholder="请选择" allow-clear>
+                <a-select-option value="order">指派任务</a-select-option>
+                <a-select-option value="claim">认领任务</a-select-option>
+                <a-select-option value="active">主动任务</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
@@ -77,254 +52,162 @@
       <a-table
         :columns="columns"
         :data-source="tasks"
-        :row-key="record => record.id"
-        :pagination="{ pageSize: 10 }"
+        :row-key="(record) => record.id"
+        :pagination="pagination"
+        :loading="loading"
+        @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-space>
               <a-button type="link" size="small" @click="viewDetail(record.id)">查看</a-button>
-              <a-button type="link" size="small" @click="handleEdit(record.id)">编辑</a-button>
-              <a-button
-                v-if="['待确认工时', '待评价'].includes(record.status)"
-                type="link"
-                size="small"
-                @click="openApproveDrawer(record)"
-              >
-                审批
-              </a-button>
+              <template v-if="record.status === -1">
+                <a-button type="link" size="small" @click="handleEdit(record.id)">编辑</a-button>
+                <a-button type="link" size="small" danger @click="handleDelete(record.id)">删除</a-button>
+              </template>
             </a-space>
           </template>
+          <template v-else-if="column.key === 'publishMethod'">
+            {{ getDictLabel('wh_task_publish_type', record.publishMethod) }}
+          </template>
           <template v-else-if="column.key === 'priority'">
-            <a-tag :color="record.priority === '高' ? 'red' : record.priority === '中' ? 'blue' : 'default'">
-              {{ record.priority }}
+            <a-tag :color="record.priority === 'high' ? 'red' : record.priority === 'medium' ? 'blue' : 'default'">
+              {{ getDictLabel('wh_task_priority', record.priority) }}
             </a-tag>
           </template>
-          <template v-else-if="column.key === 'currentNode'">
-            <a-tag :color="getStatusColor(record.status)">{{ record.currentNode }}</a-tag>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ statusLabel(record.status) }}</a-tag>
           </template>
         </template>
       </a-table>
     </a-card>
-
-    <a-drawer :visible="approveDrawerVisible" title="任务审批" :width="520" @close="approveDrawerVisible = false">
-      <div v-if="selectedTask">
-        <a-descriptions :column="1" bordered size="small" class="mb-4">
-          <a-descriptions-item label="任务标题">{{ selectedTask.title }}</a-descriptions-item>
-          <a-descriptions-item label="所属项目">{{ selectedTask.projectName }}</a-descriptions-item>
-          <a-descriptions-item label="当前流程">{{ selectedTask.currentNode }}</a-descriptions-item>
-          <a-descriptions-item label="办理人">{{ selectedTask.assignee || '-' }}</a-descriptions-item>
-        </a-descriptions>
-
-        <a-form layout="vertical">
-          <a-form-item v-if="selectedTask.status === '待评价'" label="满意度评价" required>
-            <a-select v-model:value="approvalModel.satisfaction">
-              <a-select-option value="非常满意">非常满意</a-select-option>
-              <a-select-option value="满意">满意</a-select-option>
-              <a-select-option value="一般">一般</a-select-option>
-              <a-select-option value="不满意">不满意</a-select-option>
-              <a-select-option value="非常不满意">非常不满意</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item label="审批意见" required>
-            <a-textarea v-model:value="approvalModel.opinion" :rows="4" placeholder="请输入审批意见" />
-          </a-form-item>
-        </a-form>
-      </div>
-      <template #footer>
-        <div class="drawer-footer">
-          <a-button @click="approveDrawerVisible = false">关闭</a-button>
-          <template v-if="selectedTask?.status === '待确认工时'">
-            <a-button danger @click="approveTask(false)">退回</a-button>
-            <a-button type="primary" @click="approveTask(true)">通过</a-button>
-          </template>
-          <template v-else-if="selectedTask?.status === '待评价'">
-            <a-button type="primary" @click="finishEvaluation">提交评价</a-button>
-          </template>
-        </div>
-      </template>
-    </a-drawer>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
-  Card as ACard,
-  Row as ARow,
-  Col as ACol,
-  Statistic as AStatistic,
-  Form as AForm,
-  FormItem as AFormItem,
-  Input as AInput,
-  Select as ASelect,
-  SelectOption as ASelectOption,
-  Button as AButton,
-  Space as ASpace,
-  Table as ATable,
-  Tag as ATag,
-  Drawer as ADrawer,
-  Descriptions as ADescriptions,
-  DescriptionsItem as ADescriptionsItem,
-  Textarea as ATextarea,
-  message,
+  Card as ACard, Row as ARow, Col as ACol, Form as AForm,
+  FormItem as AFormItem, Input as AInput, Select as ASelect,
+  SelectOption as ASelectOption, Button as AButton, Space as ASpace,
+  Table as ATable, Tag as ATag, message, Modal,
 } from 'ant-design-vue';
-import { projectService, taskService, type IncentiveTask } from '../mockData';
+import { getDictLabel } from '@vben/hooks';
+import {
+  getTaskPage, deleteTask,
+  type WorkinghourTaskApi,
+} from '#/api/workinghour/task';
+import { getProjectApprovalSimpleList } from '#/api/workinghour/approval';
+import { getCategorySimpleList } from '#/api/workinghour/category';
 
 const router = useRouter();
 
-const queryParams = ref({
-  title: '',
-  projectId: undefined,
-  taskType: undefined,
-  status: undefined,
+const queryParams = ref<WorkinghourTaskApi.TaskPageReq>({
+  pageNo: 1,
+  pageSize: 10,
 });
 
-const tasks = ref<IncentiveTask[]>([]);
+const tasks = ref<WorkinghourTaskApi.Task[]>([]);
 const projectList = ref<any[]>([]);
-const approveDrawerVisible = ref(false);
-const selectedTask = ref<IncentiveTask | null>(null);
-const approvalModel = ref({
-  opinion: '',
-  satisfaction: '满意',
-});
+const categoryList = ref<any[]>([]);
+const loading = ref(false);
+const pagination = ref({ current: 1, pageSize: 10, total: 0 });
 
 const columns = [
   { title: '任务编码', dataIndex: 'code', key: 'code', width: 130 },
   { title: '任务标题', dataIndex: 'title', key: 'title' },
-  { title: '所属项目', dataIndex: 'projectName', key: 'projectName' },
-  { title: '任务类型', dataIndex: 'taskType', key: 'taskType', width: 100 },
-  { title: '发布类型', dataIndex: 'publishType', key: 'publishType', width: 100 },
+  { title: '所属项目', dataIndex: 'projectId', key: 'projectId', width: 120 },
+  { title: '发布方式', dataIndex: 'publishMethod', key: 'publishMethod', width: 100 },
   { title: '优先级', dataIndex: 'priority', key: 'priority', width: 80 },
-  { title: '当前流程', dataIndex: 'currentNode', key: 'currentNode', width: 160 },
-  { title: '发布时间', dataIndex: 'publishTime', key: 'publishTime', width: 160 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 80 },
+  { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime', width: 160 },
   { title: '操作', key: 'action', width: 180 },
 ];
 
-const stats = computed(() => {
-  const list = tasks.value;
-  const totalCompletedHours = list.filter((item) => item.status === '已完成').reduce((sum, item) => sum + (item.finalHours || 0), 0);
-  return {
-    publishedCount: list.length,
-    completedCount: list.filter((item) => item.status === '已完成').length,
-    totalEstimatedHours: list.reduce((sum, item) => sum + (item.estimatedHours || 0), 0),
-    estimatedIncentive: Math.round(totalCompletedHours * 120),
-  };
-});
+function statusColor(s?: number) {
+  const v = s ?? -1;
+  return v === -1 ? 'default' : v === 1 ? 'processing' : v === 2 ? 'green' : 'red';
+}
 
-function loadData() {
-  projectList.value = projectService.getProjects();
-  let list = taskService.getIncentiveTasks();
-  if (queryParams.value.title) {
-    list = list.filter((item) => item.title.includes(queryParams.value.title));
+function statusLabel(s?: number) {
+  const v = s ?? -1;
+  return { [-1]: '草稿', 1: '运行中', 2: '已通过', 3: '已拒绝', 4: '已取消' }[v] || String(v);
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const res = await getTaskPage(queryParams.value);
+    tasks.value = res.list;
+    pagination.value.total = res.total;
+  } finally {
+    loading.value = false;
   }
-  if (queryParams.value.projectId) {
-    list = list.filter((item) => item.projectId === queryParams.value.projectId);
-  }
-  if (queryParams.value.taskType) {
-    list = list.filter((item) => item.taskType === queryParams.value.taskType);
-  }
-  if (queryParams.value.status) {
-    list = list.filter((item) => item.status === queryParams.value.status);
-  }
-  tasks.value = list;
+}
+
+async function loadProjects() {
+  try {
+    projectList.value = await getProjectApprovalSimpleList();
+  } catch { /* ignore */ }
+}
+
+async function loadCategories() {
+  try {
+    categoryList.value = await getCategorySimpleList();
+  } catch { /* ignore */ }
 }
 
 function handleQuery() {
+  queryParams.value.pageNo = 1;
   loadData();
 }
 
 function resetQuery() {
-  queryParams.value = {
-    title: '',
-    projectId: undefined,
-    taskType: undefined,
-    status: undefined,
-  };
+  queryParams.value = { pageNo: 1, pageSize: 10 };
+  loadData();
+}
+
+function handleTableChange(p: any) {
+  queryParams.value.pageNo = p.current;
+  queryParams.value.pageSize = p.pageSize;
   loadData();
 }
 
 function handleCreate() {
-  router.push({ path: '/task-manage/publish-form', query: { mode: 'create' } });
+  router.push({ path: '/workinghour/task/create', query: { mode: 'create' } });
 }
 
 function handleEdit(id: number) {
-  router.push({ path: '/task-manage/publish-form', query: { mode: 'edit', id: String(id) } });
+  router.push({ path: '/workinghour/task/create', query: { mode: 'edit', id: String(id) } });
 }
 
 function viewDetail(id: number) {
-  router.push({ path: '/task-manage/detail', query: { id: String(id), mode: 'view' } });
+  router.push({ path: '/workinghour/task/detail', query: { id: String(id) } });
 }
 
-function openApproveDrawer(record: any) {
-  selectedTask.value = record;
-  approvalModel.value = {
-    opinion: '',
-    satisfaction: record.satisfactionLabel || '满意',
-  };
-  approveDrawerVisible.value = true;
-}
-
-function approveTask(pass: boolean) {
-  if (!selectedTask.value) return;
-  if (!approvalModel.value.opinion) {
-    message.warning('请填写审批意见');
-    return;
-  }
-  const operator = selectedTask.value.taskType === '售前任务' ? '张三' : '赵六';
-  taskService.confirmEstimatedHours(selectedTask.value.id, operator, pass, approvalModel.value.opinion);
-  message.success(pass ? '审批通过' : '已退回');
-  approveDrawerVisible.value = false;
-  loadData();
-}
-
-function finishEvaluation() {
-  if (!selectedTask.value || !approvalModel.value.opinion) {
-    message.warning('请填写评价意见');
-    return;
-  }
-  const operator = selectedTask.value.taskType === '售前任务' ? '张三' : '赵六';
-  taskService.evaluateTask(selectedTask.value.id, operator, approvalModel.value.satisfaction, approvalModel.value.opinion);
-  message.success('评价已提交');
-  approveDrawerVisible.value = false;
-  loadData();
-}
-
-function getStatusColor(status: string) {
-  switch (status) {
-    case '待认领': return 'orange';
-    case '待确认工时': return 'purple';
-    case '进行中': return 'processing';
-    case '待评价': return 'warning';
-    case '已完成': return 'green';
-    case '已退回': return 'red';
-    default: return 'default';
-  }
+async function handleDelete(id: number) {
+  Modal.confirm({
+    title: '确认删除',
+    content: '确定要删除该任务吗？',
+    onOk: async () => {
+      await deleteTask(id);
+      message.success('删除成功');
+      loadData();
+    },
+  });
 }
 
 onMounted(() => {
+  loadProjects();
+  loadCategories();
   loadData();
 });
 </script>
 
 <style scoped>
-.p-4 {
-  padding: 1rem;
-}
-.mb-4 {
-  margin-bottom: 1rem;
-}
-.query-actions {
-  padding-top: 30px;
-}
-.create-button {
-  background-color: #52c41a;
-  border-color: #52c41a;
-}
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
+.p-4 { padding: 1rem; }
+.mb-4 { margin-bottom: 1rem; }
+.query-actions { padding-top: 30px; }
+.create-button { background-color: #52c41a; border-color: #52c41a; }
 </style>

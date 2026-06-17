@@ -2,255 +2,226 @@ import type { RouteRecordRaw } from 'vue-router';
 
 const routes: RouteRecordRaw[] = [
   {
-    path: '/project-manage',
-    name: 'WorkingHourProjectManage',
-    redirect: '/project-manage/my-project',
+    path: '/workinghour',
+    name: 'WorkingHour',
     meta: {
-      title: '项目管理',
+      title:"工时管理系统",
       hideInMenu: true,
     },
     children: [
+      // ======================== 项目管理 ========================
       {
-        path: 'my-project',
+        path: 'project/my',
         name: 'WorkingHourMyProject',
         component: () => import('#/views/workinghour/project/index.vue'),
         meta: {
           title: '我的项目',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'project-approval',
+        path: 'project/approval',
         name: 'WorkingHourProjectApproval',
         component: () => import('#/views/workinghour/project/approval.vue'),
         meta: {
           title: '项目立项管理',
-          activePath: '/project-manage/project-approval',
+          activePath: '/workinghour/project/approval',
         },
       },
       {
-        path: 'project-approval/create',
+        path: 'project/create',
         name: 'WorkingHourProjectApprovalCreate',
-        component: () => import('#/views/workinghour/project/approval-create.vue'),
+        component: () => import('#/views/workinghour/project/create.vue'),
         meta: {
           title: '项目立项填写',
-          activePath: '/project-manage/project-approval',
+          activePath: '/workinghour/project/approval',
           hideInMenu: true,
         },
       },
       {
-        path: 'project-approval/detail',
+        path: 'project/detail',
         name: 'WorkingHourProjectApprovalDetail',
-        component: () => import('#/views/workinghour/project/approval-detail.vue'),
+        component: () => import('#/views/workinghour/project/detail.vue'),
         meta: {
           title: '项目立项详情',
-          activePath: '/project-manage/project-approval',
+          activePath: '/workinghour/project/approval',
           hideInMenu: true,
         },
       },
       {
-        path: 'pre-sales',
+        path: 'project/pre-sales',
         name: 'WorkingHourProjectPreSales',
         component: () => import('#/views/workinghour/project/pre-sales.vue'),
         meta: {
           title: '售前阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'bidding',
+        path: 'project/bidding',
         name: 'WorkingHourProjectBidding',
         component: () => import('#/views/workinghour/project/bidding.vue'),
         meta: {
           title: '投标阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'handover',
+        path: 'project/handover',
         name: 'WorkingHourProjectHandover',
         component: () => import('#/views/workinghour/project/handover.vue'),
         meta: {
           title: '项目交接阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'survey',
+        path: 'project/survey',
         name: 'WorkingHourProjectSurvey',
         component: () => import('#/views/workinghour/project/survey.vue'),
         meta: {
           title: '需求调研阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'budget',
+        path: 'project/budget',
         name: 'WorkingHourProjectBudget',
         component: () => import('#/views/workinghour/project/budget.vue'),
         meta: {
           title: '预算上报阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
       {
-        path: 'implementation',
+        path: 'project/implementation',
         name: 'WorkingHourProjectImplementation',
         component: () => import('#/views/workinghour/project/implementation.vue'),
         meta: {
           title: '项目实施阶段',
-          activePath: '/project-manage/my-project',
+          activePath: '/workinghour/project/my',
         },
       },
-    ],
-  },
-  {
-    path: '/project-plan',
-    name: 'WorkingHourProjectPlan',
-    redirect: '/project-plan/milestones',
-    meta: {
-      title: '项目计划',
-      hideInMenu: true,
-    },
-    children: [
+      // ======================== 项目计划 ========================
       {
-        path: 'milestones',
-        name: 'WorkingHourPlanMilestones',
+        path: 'plan/milestone',
+        name: 'WorkingHourPlanMilestone',
         component: () => import('#/views/workinghour/plan/milestone.vue'),
         meta: {
           title: '里程碑管理',
-          activePath: '/project-plan/milestones',
+          activePath: '/workinghour/plan/milestone',
         },
       },
       {
-        path: 'detail',
+        path: 'plan/detail-plan',
         name: 'WorkingHourPlanDetail',
         component: () => import('#/views/workinghour/plan/detail-plan.vue'),
         meta: {
           title: '详细计划',
-          activePath: '/project-plan/detail',
+          activePath: '/workinghour/plan/detail-plan',
         },
       },
       {
-        path: 'members',
+        path: 'plan/members',
         name: 'WorkingHourPlanMembers',
         component: () => import('#/views/workinghour/plan/members.vue'),
         meta: {
           title: '项目成员',
-          activePath: '/project-plan/members',
+          activePath: '/workinghour/plan/members',
         },
       },
       {
-        path: 'categories',
+        path: 'plan/categories',
         name: 'WorkingHourPlanCategories',
         component: () => import('#/views/workinghour/plan/categories.vue'),
         meta: {
           title: '任务类别',
-          activePath: '/project-plan/categories',
+          activePath: '/workinghour/plan/categories',
         },
       },
       {
-        path: 'calendar',
+        path: 'plan/calendar',
         name: 'WorkingHourPlanCalendar',
         component: () => import('#/views/workinghour/plan/calendar.vue'),
         meta: {
           title: '工作日历',
-          activePath: '/project-plan/calendar',
+          activePath: '/workinghour/plan/calendar',
         },
       },
-    ],
-  },
-  {
-    path: '/task-manage',
-    name: 'WorkingHourTaskManage',
-    redirect: '/task-manage/publish',
-    meta: {
-      title: '任务管理',
-      hideInMenu: true,
-    },
-    children: [
+      // ======================== 任务管理 ========================
       {
-        path: 'publish',
+        path: 'task/publish',
         name: 'WorkingHourTaskPublish',
         component: () => import('#/views/workinghour/task/publish.vue'),
         meta: {
           title: '任务发布管理',
-          activePath: '/task-manage/publish',
+          activePath: '/workinghour/task/publish',
         },
       },
       {
-        path: 'publish-form',
-        name: 'WorkingHourTaskPublishForm',
-        component: () => import('#/views/workinghour/task/publish-form.vue'),
+        path: 'task/create',
+        name: 'WorkingHourTaskCreate',
+        component: () => import('#/views/workinghour/task/create.vue'),
         meta: {
           title: '任务发布表单',
-          activePath: '/task-manage/publish',
+          activePath: '/workinghour/task/publish',
           hideInMenu: true,
         },
       },
       {
-        path: 'claim',
+        path: 'task/claim',
         name: 'WorkingHourTaskClaim',
         component: () => import('#/views/workinghour/task/claim.vue'),
         meta: {
           title: '任务认领大厅',
-          activePath: '/task-manage/claim',
+          activePath: '/workinghour/task/claim',
         },
       },
       {
-        path: 'my-tasks',
+        path: 'task/my',
         name: 'WorkingHourMyTasks',
         component: () => import('#/views/workinghour/task/my-tasks.vue'),
         meta: {
           title: '我的任务',
-          activePath: '/task-manage/my-tasks',
+          activePath: '/workinghour/task/my',
         },
       },
       {
-        path: 'detail',
+        path: 'task/detail',
         name: 'WorkingHourTaskDetail',
         component: () => import('#/views/workinghour/task/detail.vue'),
         meta: {
           title: '任务详情',
-          activePath: '/task-manage/my-tasks',
+          activePath: '/workinghour/task/my',
+          hideInMenu: true,
         },
       },
       {
-        path: 'stats',
+        path: 'task/stats',
         name: 'WorkingHourTaskStats',
         component: () => import('#/views/workinghour/task/stats.vue'),
         meta: {
           title: '工时统计',
-          activePath: '/task-manage/stats',
+          activePath: '/workinghour/task/stats',
         },
       },
-    ],
-  },
-  {
-    path: '/workinghour-statistics',
-    name: 'WorkingHourStatistics',
-    redirect: '/workinghour-statistics/dashboard',
-    meta: {
-      title: '统计分析',
-      hideInMenu: true,
-    },
-    children: [
+      // ======================== 统计分析 ========================
       {
-        path: 'dashboard',
+        path: 'statistics/dashboard',
         name: 'WorkingHourStatisticsDashboard',
         component: () => import('#/views/workinghour/statistics/dashboard.vue'),
         meta: {
           title: '统计看板',
-          activePath: '/workinghour-statistics/dashboard',
+          activePath: '/workinghour/statistics/dashboard',
         },
       },
       {
-        path: 'management',
+        path: 'statistics/management',
         name: 'WorkingHourStatisticsManagement',
         component: () => import('#/views/workinghour/statistics/management.vue'),
         meta: {
           title: '统计管理',
-          activePath: '/workinghour-statistics/management',
+          activePath: '/workinghour/statistics/management',
         },
       },
     ],

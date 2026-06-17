@@ -111,7 +111,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useUserStore } from '@vben/stores';
@@ -138,13 +138,16 @@ import {
   submitProjectApproval,
   type WorkinghourApprovalApi,
 } from '#/api/workinghour/approval';
+import {
+  getUserProfile,
+  type SystemUserProfileApi,
+} from '#/api/system/user/profile';
 
 import { DICTIONARY } from '../mockData';
 
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
-const DEFAULT_APPLY_DEPT = DICTIONARY.departments[0] ?? '';
 const DEFAULT_DELIVERY_DEPT = DICTIONARY.departments[2] ?? '';
 
 const approvalId = computed(() => Number(route.query.id));
@@ -178,20 +181,13 @@ function toDateStr(value: any): string {
   return '';
 }
 
-/** 格式化 applyTime 用于展示（支持数组、时间戳、字符串） */
-function fmtDisplayDate(value: any): string {
-  return toDateStr(value) || String(value ?? '');
-}
-
-loadForm();
-
 function resolveUserDeptName(userInfo: Record<string, any> | null) {
   return (
     userInfo?.deptName ||
     userInfo?.dept?.name ||
     userInfo?.departmentName ||
     userInfo?.department?.name ||
-    DEFAULT_APPLY_DEPT
+    ''
   );
 }
 
@@ -225,6 +221,39 @@ function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
   };
 }
 
+function applyCurrentUserProfile(
+  profile: Partial<SystemUserProfileApi.UserProfileRespVO> | null | undefined,
+) {
+  if (isEdit.value || !formModel.value || !profile) {
+    return;
+  }
+  if (profile.nickname || profile.username) {
+    formModel.value.applicant =
+      profile.nickname || profile.username || formModel.value.applicant;
+  }
+  const deptName = profile.dept?.name;
+  if (deptName) {
+    formModel.value.applyDept = deptName;
+    formModel.value.salesDept = deptName;
+  }
+}
+
+async function fillCurrentUserInfo() {
+  if (isEdit.value || !formModel.value) {
+    return;
+  }
+  const userInfo = userStore.userInfo as Record<string, any> | null;
+  if (!formModel.value.applicant) {
+    formModel.value.applicant = resolveApplicantName(userInfo);
+  }
+  try {
+    const profile = await getUserProfile();
+    applyCurrentUserProfile(profile);
+  } catch {
+    // 获取当前用户完整资料失败时，保留已有默认值
+  }
+}
+
 async function loadForm() {
   if (!isEdit.value) {
     return;
@@ -239,29 +268,33 @@ async function loadForm() {
     expectedBidTimeValue.value = toDateStr(record.expectedBidTime);
   } catch {
     message.error('立项单不存在');
-    router.replace('/project-manage/project-approval');
+    router.replace('/workinghour/project/approval');
   }
 }
 
+onMounted(async () => {
+  await fillCurrentUserInfo();
+  await loadForm();
+});
+
 watch(
   () => userStore.userInfo,
-  (userInfo) => {
+  async (userInfo) => {
     if (isEdit.value || !formModel.value) {
       return;
     }
     const nextUserInfo = userInfo as Record<string, any> | null;
-    const applyDept = resolveUserDeptName(nextUserInfo);
     if (!formModel.value.applicant) {
       formModel.value.applicant = resolveApplicantName(nextUserInfo);
     }
-    if (!formModel.value.applyDept) {
-      formModel.value.applyDept = applyDept;
-    }
-    if (!formModel.value.salesDept) {
-      formModel.value.salesDept = applyDept;
-    }
     if (!formModel.value.deliveryDept) {
       formModel.value.deliveryDept = DEFAULT_DELIVERY_DEPT;
+    }
+    try {
+      const profile = await getUserProfile();
+      applyCurrentUserProfile(profile);
+    } catch {
+      // 获取当前用户完整资料失败时，保留已有默认值
     }
   },
 );
@@ -300,7 +333,7 @@ async function saveForm() {
   syncDateField();
   await saveProjectApproval(formModel.value);
   message.success('保存成功');
-  router.push('/project-manage/project-approval');
+  router.push('/workinghour/project/approval');
 }
 
 async function submitForm() {
@@ -309,11 +342,11 @@ async function submitForm() {
   const id = await saveProjectApproval(formModel.value);
   await submitProjectApproval(id);
   message.success('立项提交成功');
-  router.replace(`/project-manage/project-approval/detail?id=${id}`);
+  router.replace(`/workinghour/project/detail?id=${id}`);
 }
 
 function goBack() {
-  router.push('/project-manage/project-approval');
+  router.push('/workinghour/project/approval');
 }
 </script>
 

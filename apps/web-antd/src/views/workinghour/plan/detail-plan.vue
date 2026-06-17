@@ -371,7 +371,7 @@ function clearContext() {
 }
 
 function goToMyProjects() {
-  router.push('/project-manage/my-project');
+  router.push('/workinghour/project/my');
 }
 
 function handleQuery() {

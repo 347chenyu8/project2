@@ -224,8 +224,8 @@ async function resetQuery() {
 function navigateToForm(mode: 'create' | 'edit' | 'view', id?: number) {
   const path =
     mode === 'view'
-      ? '/project-manage/project-approval/detail'
-      : '/project-manage/project-approval/create';
+      ? '/workinghour/project/detail'
+      : '/workinghour/project/create';
   router.push({
     path,
     query: {

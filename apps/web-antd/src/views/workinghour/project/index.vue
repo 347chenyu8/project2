@@ -196,7 +196,7 @@ function resetQuery() {
 function goToStageDetail(record: WorkinghourApprovalApi.ProjectApproval, stageValue: string) {
   if (stageValue === 'initiation' || stageValue === 'closed') {
     router.push({
-      path: '/project-manage/project-approval/detail',
+      path: '/workinghour/project/detail',
       query: { id: String(record.id) },
     });
     return;
@@ -213,7 +213,7 @@ function goToStageDetail(record: WorkinghourApprovalApi.ProjectApproval, stageVa
   if (pathSegment) {
     setCurrentProjectId(record.id!);
     router.push({
-      path: `/project-manage/${pathSegment}`,
+      path: `/workinghour/project/${pathSegment}`,
       query: { projectId: String(record.id) },
     });
   }
@@ -268,7 +268,7 @@ function managePlan(
     return;
   }
   setCurrentProjectId(record.id);
-  router.push('/project-plan/milestones');
+  router.push('/workinghour/plan/milestone');
 }
 
 onMounted(() => {
