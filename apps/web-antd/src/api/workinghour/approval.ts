@@ -7,11 +7,10 @@ export namespace WorkinghourApprovalApi {
     name: string;
     customerUnit: string;
     province: string;
-    salesDept: string;
-    deliveryDept: string;
-    amount: number;
+    amount?: number;
     applicant: string;
     applyDept: string;
+    applyDeptId?: number;
     applyTime?: string;
     bizType: string;
     delType: string;

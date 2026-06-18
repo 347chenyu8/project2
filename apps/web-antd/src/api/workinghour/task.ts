@@ -19,6 +19,7 @@ export namespace WorkinghourTaskApi {
     claimantId?: number;
     applicant?: string;
     applyDept?: string;
+    applyDeptId?: number;
     applyTime?: string;
     startTime?: string;
     endTime?: string;

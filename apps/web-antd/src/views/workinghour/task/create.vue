@@ -212,6 +212,9 @@ function applyCurrentUserProfile(
   if (deptName) {
     form.applyDept = deptName;
   }
+  if (profile.dept?.id) {
+    form.applyDeptId = profile.dept.id;
+  }
 }
 
 async function fillCurrentUserInfo() {

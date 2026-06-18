@@ -38,8 +38,12 @@
           <a-col :span="12">
             <a-form-item label="客户单位" required>
               <a-select v-model:value="formModel.customerUnit" placeholder="请选择客户单位" show-search>
-                <a-select-option v-for="item in DICTIONARY.customerUnits" :key="item" :value="item">
-                  {{ item }}
+                <a-select-option
+                  v-for="opt in customerUnitOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -47,8 +51,12 @@
           <a-col :span="12">
             <a-form-item label="省份" required>
               <a-select v-model:value="formModel.province" placeholder="请选择省份" show-search>
-                <a-select-option v-for="item in DICTIONARY.provinces" :key="item" :value="item">
-                  {{ item }}
+                <a-select-option
+                  v-for="opt in provinceOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -56,16 +64,25 @@
           <a-col :span="12">
             <a-form-item label="商机类型" required>
               <a-select v-model:value="formModel.opportunityType" placeholder="请选择商机类型">
-                <a-select-option value="力求">力求</a-select-option>
-                <a-select-option value="必争">必争</a-select-option>
+                <a-select-option
+                  v-for="opt in opportunityTypeOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item label="业务类型" required>
               <a-select v-model:value="formModel.bizType" placeholder="请选择业务类型">
-                <a-select-option v-for="item in DICTIONARY.businessTypes" :key="item" :value="item">
-                  {{ item }}
+                <a-select-option
+                  v-for="opt in businessTypeOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -73,8 +90,12 @@
           <a-col :span="12">
             <a-form-item label="交付类型" required>
               <a-select v-model:value="formModel.delType" placeholder="请选择交付类型">
-                <a-select-option v-for="item in DICTIONARY.deliveryTypes" :key="item" :value="item">
-                  {{ item }}
+                <a-select-option
+                  v-for="opt in deliveryTypeOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -114,6 +135,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import { getDictOptions } from '@vben/hooks';
 import { useUserStore } from '@vben/stores';
 
 import {
@@ -143,12 +165,9 @@ import {
   type SystemUserProfileApi,
 } from '#/api/system/user/profile';
 
-import { DICTIONARY } from '../mockData';
-
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
-const DEFAULT_DELIVERY_DEPT = DICTIONARY.departments[2] ?? '';
 
 const approvalId = computed(() => Number(route.query.id));
 const isEdit = computed(() => !Number.isNaN(approvalId.value));
@@ -156,6 +175,11 @@ const pageTitle = computed(() => (isEdit.value ? '编辑立项申请' : '新增�
 
 const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(createEmptyForm());
 const expectedBidTimeValue = ref('');
+const deliveryTypeOptions = getDictOptions('wh_project__delivery');
+const businessTypeOptions = getDictOptions('wh_project_bussiness');
+const opportunityTypeOptions = getDictOptions('wh_project_opportunity');
+const provinceOptions = getDictOptions('wh_project_customer_province');
+const customerUnitOptions = getDictOptions('wh_project_customer');
 
 /** 将后端返回的时间戳、数组或字符串统一转为 YYYY-MM-DD */
 function toDateStr(value: any): string {
@@ -181,34 +205,22 @@ function toDateStr(value: any): string {
   return '';
 }
 
-function resolveUserDeptName(userInfo: Record<string, any> | null) {
-  return (
-    userInfo?.deptName ||
-    userInfo?.dept?.name ||
-    userInfo?.departmentName ||
-    userInfo?.department?.name ||
-    ''
-  );
-}
-
 function resolveApplicantName(userInfo: Record<string, any> | null) {
   return userInfo?.nickname || userInfo?.username || '张三';
 }
 
 function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
   const userInfo = userStore.userInfo as Record<string, any> | null;
-  const applyDept = resolveUserDeptName(userInfo);
   return {
     id: undefined,
     code: '',
     name: '',
     customerUnit: '',
     province: '',
-    salesDept: applyDept,
-    deliveryDept: DEFAULT_DELIVERY_DEPT,
-    amount: 0,
+    amount: undefined,
     applicant: resolveApplicantName(userInfo),
-    applyDept,
+    applyDept: '',
+    applyDeptId: undefined,
     applyTime: new Date().toLocaleString('sv-SE').replace('T', ' '),
     bizType: '',
     delType: '',
@@ -234,7 +246,9 @@ function applyCurrentUserProfile(
   const deptName = profile.dept?.name;
   if (deptName) {
     formModel.value.applyDept = deptName;
-    formModel.value.salesDept = deptName;
+  }
+  if (profile.dept?.id) {
+    formModel.value.applyDeptId = profile.dept.id;
   }
 }
 
@@ -287,9 +301,6 @@ watch(
     if (!formModel.value.applicant) {
       formModel.value.applicant = resolveApplicantName(nextUserInfo);
     }
-    if (!formModel.value.deliveryDept) {
-      formModel.value.deliveryDept = DEFAULT_DELIVERY_DEPT;
-    }
     try {
       const profile = await getUserProfile();
       applyCurrentUserProfile(profile);
@@ -306,15 +317,14 @@ function validateForm() {
     !data.name ||
     !data.customerUnit ||
     !data.province ||
-    !data.salesDept ||
-    !data.deliveryDept ||
     !data.bizType ||
     !data.delType ||
     !data.opportunityType ||
     !data.applicant ||
     !data.applyDept ||
-    !data.amount ||
-    data.amount <= 0
+    !data.applyDeptId ||
+    data.amount === undefined ||
+    data.amount === null
   ) {
     message.warning('请完整填写必填项后再保存或提交');
     return false;
