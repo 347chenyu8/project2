@@ -52,6 +52,7 @@ const processInstance = ref<BpmProcessInstanceApi.ProcessInstance>(); // 流程�
 const processDefinition = ref<any>({}); // 流程定义
 const processModelView = ref<any>({}); // 流程模型视图
 const operationButtonRef = ref(); // 操作按钮组件 ref
+const businessFormRef = ref();
 const activeTab = ref('form');
 const taskListRef = ref();
 const auditIconsMap: {
@@ -313,7 +314,10 @@ onMounted(async () => {
                       processDefinition?.formType === BpmModelFormType.CUSTOM
                     "
                   >
-                    <BusinessFormComponent :id="processInstance?.businessKey" />
+                    <BusinessFormComponent
+                      ref="businessFormRef"
+                      :id="processInstance?.businessKey"
+                    />
                   </div>
                 </Col>
                 <Col :xs="24" :sm="24" :md="6" :lg="6" :xl="8">
@@ -365,6 +369,7 @@ onMounted(async () => {
         <div class="px-4">
           <ProcessInstanceOperationButton
             ref="operationButtonRef"
+            :business-form-ref="businessFormRef"
             :process-instance="processInstance"
             :process-definition="processDefinition"
             :user-options="userOptions"

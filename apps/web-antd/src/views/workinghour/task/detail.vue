@@ -332,15 +332,45 @@ const form = reactive<WorkinghourTaskApi.Task>({
 const currentActivityKey = ref('');
 
 const editableMap: Record<string, string[]> = {
-  estimatedHours: ['办理人填写工作量', '认领人认领并填写工作量', '申请人申请'],
+  estimatedHours: ['办理人填写工作量', '认领并填写工作量', '申请人申请'],
   rating: ['申请人评价', '负责人评价'],
-  result: ['办理人提交结果', '认领人提交结果'],
+  result: ['办理人提交结果', '认领人提交结果', '发起人办理'],
 };
 
 function canEdit(field: string): boolean {
   if (!embedded) return false;
   const keys = editableMap[field];
   return keys ? keys.includes(currentActivityKey.value) : false;
+}
+
+function validateForApprove() {
+  if (canEdit('estimatedHours') && form.estimatedHours == null) {
+    message.warning('请输入预估工时');
+    return false;
+  }
+  if (canEdit('result') && !form.result) {
+    message.warning('请输入交付成果');
+    return false;
+  }
+  if (canEdit('rating') && !form.rating) {
+    message.warning('请选择评价');
+    return false;
+  }
+  return true;
+}
+
+function buildApprovePayload() {
+  const payload: Partial<WorkinghourTaskApi.TaskApproveReq> = {};
+  if (canEdit('estimatedHours')) {
+    payload.estimatedHours = form.estimatedHours;
+  }
+  if (canEdit('result')) {
+    payload.result = form.result;
+  }
+  if (canEdit('rating')) {
+    payload.rating = form.rating;
+  }
+  return payload;
 }
 
 function ratingLabel(v?: string | null) {
@@ -406,6 +436,8 @@ async function loadDetail() {
 }
 
 onMounted(() => loadDetail());
+
+defineExpose({ validateForApprove, buildApprovePayload });
 </script>
 
 <style scoped>

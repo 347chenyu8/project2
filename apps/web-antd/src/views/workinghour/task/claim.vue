@@ -12,8 +12,8 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-space>
-              <a-button type="link" size="small" @click="viewDetail(record.id)">查看</a-button>
-              <a-button type="primary" size="small" @click="handleClaim(record)">认领</a-button>
+              <a-button type="link" size="small" @click="viewDetail((record as WorkinghourTaskApi.Task).id!)">查看</a-button>
+              <a-button type="primary" size="small" @click="handleClaim(record as WorkinghourTaskApi.Task)">认领</a-button>
             </a-space>
           </template>
           <template v-else-if="column.key === 'priority'">
@@ -85,8 +85,11 @@ async function handleClaim(record: WorkinghourTaskApi.Task) {
     content: `确定认领任务「${record.title}」吗？`,
     onOk: async () => {
       await claimTask(record.id!);
-      message.success('认领成功');
-      loadData();
+      message.success('认领成功，请在流程页填写预估工时并提交');
+      router.push({
+        name: 'BpmProcessInstanceDetail',
+        query: { id: record.processInstanceId },
+      });
     },
   });
 }

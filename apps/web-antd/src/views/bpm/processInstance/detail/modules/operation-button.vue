@@ -55,6 +55,7 @@ import {
   signDeleteTask,
   transferTask,
 } from '#/api/bpm/task';
+import { approveTask as approveWorkinghourTask } from '#/api/workinghour/task';
 import { setConfAndFields2 } from '#/components/form-create';
 import { $t } from '#/locales';
 
@@ -63,7 +64,13 @@ import ProcessInstanceTimeline from './time-line.vue';
 
 defineOptions({ name: 'ProcessInstanceBtnContainer' });
 
+interface BusinessApproveForm {
+  validateForApprove?: () => boolean | Promise<boolean>;
+  buildApprovePayload?: () => Record<string, any>;
+}
+
 const props = defineProps<{
+  businessFormRef?: BusinessApproveForm | null;
   normalForm: any; // 流程表单 formCreate
   normalFormApi: any; // 流程表单 formCreate Api
   processDefinition: any; // 流程定义信息
@@ -94,6 +101,15 @@ const popOverVisible: any = ref({
   deleteSign: false,
 }); // 气泡卡是否展示
 const returnList = ref([] as any); // 退回节点
+const WORKINGHOUR_PROCESS_KEYS = new Set([
+  'workinghour_task_assign',
+  'workinghour_task_claim',
+  'workinghour_task_self',
+]);
+
+function getBusinessForm(): BusinessApproveForm | null {
+  return props.businessFormRef ?? null;
+}
 
 /** 创建流程表达式 */
 function openSignatureModal() {
@@ -413,7 +429,24 @@ async function handleAudit(pass: boolean, formRef: FormInstance | undefined) {
       if (Object.keys(formCreateApi)?.length > 0) {
         await formCreateApi.validate();
       }
-      await approveTask(data);
+      if (isWorkinghourTaskApprove()) {
+        const businessForm = getBusinessForm();
+        const businessValid = await businessForm?.validateForApprove?.();
+        if (businessValid === false) {
+          return;
+        }
+        const businessPayload = businessForm?.buildApprovePayload?.() || {};
+        await approveWorkinghourTask({
+          id: Number(props.processInstance?.businessKey),
+          bpmTaskId: runningTask.value.id,
+          reason: approveReasonForm.reason,
+          signPicUrl: data.signPicUrl,
+          nextAssignees: approveReasonForm.nextAssignees,
+          ...businessPayload,
+        });
+      } else {
+        await approveTask(data);
+      }
       popOverVisible.value.approve = false;
       nextAssigneesActivityNode.value = [];
       // 清理 Timeline 组件中的自定义审批人数据
@@ -438,6 +471,15 @@ async function handleAudit(pass: boolean, formRef: FormInstance | undefined) {
   } finally {
     formLoading.value = false;
   }
+}
+
+function isWorkinghourTaskApprove() {
+  const processKey = props.processDefinition?.key;
+  return (
+    !!processKey &&
+    WORKINGHOUR_PROCESS_KEYS.has(processKey) &&
+    !!getBusinessForm()?.buildApprovePayload
+  );
 }
 
 /** 处理抄送 */

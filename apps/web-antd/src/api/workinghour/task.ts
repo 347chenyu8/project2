@@ -42,6 +42,17 @@ export namespace WorkinghourTaskApi {
     list: T[];
     total: number;
   }
+
+  export interface TaskApproveReq {
+    id: number;
+    bpmTaskId: string;
+    reason?: string;
+    signPicUrl?: string;
+    estimatedHours?: number;
+    result?: string;
+    rating?: string;
+    nextAssignees?: Record<string, number[]>;
+  }
 }
 
 /** 创建任务 */
@@ -107,4 +118,9 @@ export function getClaimPage(params: WorkinghourTaskApi.TaskPageReq) {
 /** 认领任务 */
 export function claimTask(id: number) {
   return requestClient.post<boolean>(`/workinghour/task/claim?id=${id}`);
+}
+
+/** WorkingHour 任务审批通过 */
+export function approveTask(data: WorkinghourTaskApi.TaskApproveReq) {
+  return requestClient.post<boolean>('/workinghour/task/approve', data);
 }
