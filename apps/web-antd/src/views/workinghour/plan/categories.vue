@@ -88,7 +88,7 @@
 
     <!-- 类型编辑弹窗 -->
     <a-modal
-      v-model:visible="modalVisible"
+      v-model:open="modalVisible"
       :title="modalTitle"
       @ok="handleSave"
       @cancel="modalVisible = false"

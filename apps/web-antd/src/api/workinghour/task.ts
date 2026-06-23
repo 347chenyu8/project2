@@ -1,5 +1,7 @@
 import { requestClient } from '#/api/request';
 
+const TASK_PAGE_SIZE_MAX = 200;
+
 export namespace WorkinghourTaskApi {
   export interface Task {
     id?: number;
@@ -11,6 +13,7 @@ export namespace WorkinghourTaskApi {
     taskCategoryId?: number;
     publishMethod: string;
     projectId?: number;
+    milestoneId?: number;
     priority?: string;
     estimatedHours?: number;
     rating?: string;
@@ -89,9 +92,13 @@ export function getTask(id: number) {
 
 /** 分页获取任务列表（管理视图） */
 export function getTaskPage(params: WorkinghourTaskApi.TaskPageReq) {
+  const normalizedParams = {
+    ...params,
+    pageSize: Math.min(params.pageSize, TASK_PAGE_SIZE_MAX),
+  };
   return requestClient.get<
     WorkinghourTaskApi.PageResult<WorkinghourTaskApi.Task>
-  >('/workinghour/task/page', { params });
+  >('/workinghour/task/page', { params: normalizedParams });
 }
 
 /** 分页获取我申请的任务 */

@@ -76,12 +76,14 @@
           :pagination="false"
           :row-key="(r: any) => r.id"
         >
-          <template #bodyCell="{ column, index }">
+          <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">
               {{ index + 1 }}
             </template>
             <template v-else-if="column.key === 'hours'">
-              <span class="text-secondary">-</span>
+              <span class="font-bold text-primary">{{
+                userHoursMap.get(record.userId)?.toFixed(1) || '0.0'
+              }} 小时</span>
             </template>
           </template>
         </a-table>
@@ -89,7 +91,7 @@
     </div>
 
     <a-modal
-      v-model:visible="editModalVisible"
+      v-model:open="editModalVisible"
       title="编辑项目成员"
       width="50vw"
       :body-style="{ maxHeight: '80vh', overflow: 'auto', padding: '16px 24px' }"
@@ -175,11 +177,12 @@ import {
 } from 'ant-design-vue';
 
 import { getSimpleDeptList } from '#/api/system/dept/index';
-import { getUserPage } from '#/api/system/user/index';
+import { getUserPage, type SystemUserApi } from '#/api/system/user/index';
 import {
   batchSaveProjectMembers,
   getProjectMemberList,
 } from '#/api/workinghour/member';
+import { getTaskPage, type WorkinghourTaskApi } from '#/api/workinghour/task';
 
 import {
   currentProject,
@@ -197,6 +200,7 @@ const tempProjectId = ref<number>();
 const switchingProjectId = ref<number>();
 const projectList = currentProjectList;
 const members = ref<WorkinghourMemberApi.ProjectMember[]>([]);
+const allTasks = ref<WorkinghourTaskApi.Task[]>([]);
 const loading = ref(false);
 
 const columns = [
@@ -205,6 +209,29 @@ const columns = [
   { title: '所属部门', dataIndex: 'deptName', key: 'deptName' },
   { title: '累计已确认最终工时', key: 'hours', width: 180 },
 ];
+
+function resolveTaskOwnerId(task: WorkinghourTaskApi.Task) {
+  if (task.publishMethod === 'claim') {
+    return task.claimantId;
+  }
+  if (task.publishMethod === 'active') {
+    return task.assigneeId || task.claimantId || undefined;
+  }
+  return task.assigneeId;
+}
+
+const userHoursMap = computed(() => {
+  const map = new Map<number, number>();
+  for (const task of allTasks.value) {
+    if (task.status !== 2) continue;
+    const userId = resolveTaskOwnerId(task);
+    if (userId) {
+      const current = map.get(userId) || 0;
+      map.set(userId, current + Number(task.finalHours || 0));
+    }
+  }
+  return map;
+});
 
 // ---- 双树编辑弹窗 ----
 const editModalVisible = ref(false);
@@ -290,7 +317,20 @@ async function loadMembers() {
   if (!currentProjectId.value) return;
   loading.value = true;
   try {
-    members.value = await getProjectMemberList(currentProjectId.value);
+    const [memberList, taskPage] = await Promise.all([
+      getProjectMemberList(currentProjectId.value),
+      getTaskPage({
+        projectId: currentProjectId.value,
+        pageNo: 1,
+        pageSize: 100,
+      }),
+    ]);
+    members.value = memberList;
+    allTasks.value = taskPage.list;
+  } catch (e: any) {
+    members.value = [];
+    allTasks.value = [];
+    message.error(e?.msg || '加载项目成员失败');
   } finally {
     loading.value = false;
   }
@@ -334,15 +374,15 @@ function goToMyProjects() {
 
 let cachedFullTree: WorkinghourMemberApi.UserTreeNode[] | null = null;
 
-async function fetchAllUsers(): Promise<any[]> {
-  const users: any[] = [];
+async function fetchAllUsers(): Promise<SystemUserApi.User[]> {
+  const users: SystemUserApi.User[] = [];
   let pageNo = 1;
   const pageSize = 100;
   let total = 0;
   do {
     const res = await getUserPage({ pageNo, pageSize });
-    if (res && (res.list || res.records)) {
-      const items = res.list || res.records || [];
+    if (res?.list) {
+      const items = res.list;
       users.push(...items);
       total = res.total || 0;
     } else {

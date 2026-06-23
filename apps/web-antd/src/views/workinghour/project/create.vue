@@ -175,7 +175,7 @@ const pageTitle = computed(() => (isEdit.value ? '编辑立项申请' : '新增�
 
 const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(createEmptyForm());
 const expectedBidTimeValue = ref('');
-const deliveryTypeOptions = getDictOptions('wh_project__delivery');
+const deliveryTypeOptions = getDictOptions('wh_project_delivery');
 const businessTypeOptions = getDictOptions('wh_project_bussiness');
 const opportunityTypeOptions = getDictOptions('wh_project_opportunity');
 const provinceOptions = getDictOptions('wh_project_customer_province');
