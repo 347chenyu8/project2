@@ -82,6 +82,18 @@
           </a-col>
         </a-row>
 
+        <a-row :gutter="16" v-if="form.publishMethod === 'order_xiangmu'">
+          <a-col :span="12">
+            <a-form-item label="办理人" required>
+              <a-select v-model:value="form.assigneeId" placeholder="请选择办理人">
+                <a-select-option v-for="item in userOptions" :key="item.id" :value="item.id">
+                  {{ item.nickname || item.username }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+        </a-row>
+
         <a-row :gutter="16">
           <a-col :span="12">
             <a-form-item label="开始时间" required>
@@ -160,6 +172,7 @@ import { useUserStore } from '@vben/stores';
 import { createTask, updateTask, submitTask, getTask, type WorkinghourTaskApi } from '#/api/workinghour/task';
 import { getProjectApprovalSimpleList } from '#/api/workinghour/approval';
 import { getTaskCategoryList } from '#/api/workinghour/category';
+import { getSimpleUserList, type SystemUserApi } from '#/api/system/user';
 import {
   getUserProfile,
   type SystemUserProfileApi,
@@ -175,6 +188,7 @@ const saving = ref(false);
 const submitting = ref(false);
 const projectList = ref<any[]>([]);
 const categoryList = ref<any[]>([]);
+const userOptions = ref<SystemUserApi.User[]>([]);
 
 const publishMethodOptions = getDictOptions('wh_task_publish_type');
 const priorityOptions = getDictOptions('wh_task_priority');
@@ -185,7 +199,7 @@ const form = reactive<WorkinghourTaskApi.Task>({
   description: '',
   deliverables: '',
   result: undefined,
-  publishMethod: 'order',
+  publishMethod: 'order_xiangmu',
   projectId: undefined,
   taskCategoryId: undefined,
   priority: 'medium',
@@ -265,6 +279,9 @@ function validateRequired(): boolean {
   if (!form.endTime) { message.warning('请选择结束时间'); return false; }
   if (!form.priority) { message.warning('请选择优先级'); return false; }
   if (!form.deliverables) { message.warning('请输入交付成果要求'); return false; }
+  if (form.publishMethod === 'order_xiangmu' && !form.assigneeId) {
+    message.warning('请选择办理人'); return false;
+  }
   if (form.publishMethod === 'active' && form.estimatedHours == null) {
     message.warning('请输入预估工时'); return false;
   }
@@ -314,6 +331,7 @@ function goBack() {
 onMounted(async () => {
   await fillCurrentUserInfo();
   try { projectList.value = await getProjectApprovalSimpleList(); } catch { /* */ }
+  try { userOptions.value = await getSimpleUserList(); } catch { /* */ }
   await loadEditData();
 });
 

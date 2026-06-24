@@ -29,7 +29,8 @@
           <a-col :xs="24" :sm="12" :md="8" :lg="6">
             <a-form-item label="发布方式">
               <a-select v-model:value="queryParams.publishMethod" placeholder="请选择" allow-clear>
-                <a-select-option value="order">指派任务</a-select-option>
+                <a-select-option value="order_xiangmu">项目实施</a-select-option>
+                <a-select-option value="order_shouqian">售前</a-select-option>
                 <a-select-option value="claim">认领任务</a-select-option>
                 <a-select-option value="active">主动任务</a-select-option>
               </a-select>
@@ -140,6 +141,8 @@ async function loadData() {
   try {
     const res = await getTaskPage(queryParams.value);
     tasks.value = res.list;
+    pagination.value.current = queryParams.value.pageNo;
+    pagination.value.pageSize = queryParams.value.pageSize;
     pagination.value.total = res.total;
   } finally {
     loading.value = false;
@@ -165,6 +168,8 @@ function handleQuery() {
 
 function resetQuery() {
   queryParams.value = { pageNo: 1, pageSize: 10 };
+  pagination.value.current = 1;
+  pagination.value.pageSize = 10;
   loadData();
 }
 

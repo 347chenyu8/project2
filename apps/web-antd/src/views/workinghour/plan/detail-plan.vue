@@ -69,7 +69,7 @@
       <div v-else>
         <a-collapse v-model:activeKey="activeCollapseKeys" class="mb-4 bg-white">
           <a-collapse-panel
-            v-for="(g, index) in groupedMilestones"
+            v-for="g in groupedMilestones"
             :key="String(g.milestone.id)"
           >
             <!-- 折叠面板标题（里程碑概要） -->
@@ -80,14 +80,14 @@
                   <a-tag :color="g.milestone.status === '已完成' ? 'green' : (g.milestone.status === '进行中' ? 'blue' : 'default')">
                     {{ g.milestone.status }}
                   </a-tag>
-                  <a-tag v-if="g.milestone.paymentPercent > 0" color="warning" class="ml-1">付款节点 {{ g.milestone.paymentPercent }}%</a-tag>
+                  <a-tag v-if="(g.milestone.paymentPercent ?? 0) > 0" color="warning" class="ml-1">付款节点 {{ g.milestone.paymentPercent }}%</a-tag>
                 </div>
                 <div class="milestone-meta">
                   周期：{{ toDateStr(g.milestone.startDate) }} 至 {{ toDateStr(g.milestone.endDate) }}
                   <a-divider type="vertical" />
                   任务：<strong>{{ g.tasks.length }}</strong> 项
                   <a-divider type="vertical" />
-                  <a-button type="primary" size="small" @click.stop="handleAddTask(g.milestone.id)">
+                  <a-button type="primary" size="small" @click.stop="g.milestone.id != null && handleAddTask(g.milestone.id)">
                     新增任务
                   </a-button>
                 </div>
@@ -196,6 +196,22 @@
               >
                 <a-select-option v-for="item in categoryList" :key="item.id" :value="item.id">
                   {{ item.name }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <a-row :gutter="16" v-if="formModel.publishMethod === 'order_xiangmu'">
+          <a-col :span="12">
+            <a-form-item label="办理人" required>
+              <a-select
+                v-model:value="formModel.assigneeId"
+                placeholder="请选择办理人"
+                :disabled="isFormReadOnly"
+              >
+                <a-select-option v-for="item in userOptions" :key="item.id" :value="item.id">
+                  {{ item.nickname || item.username }}
                 </a-select-option>
               </a-select>
             </a-form-item>
@@ -328,6 +344,7 @@ import {
   type WorkinghourTaskApi
 } from '#/api/workinghour/task';
 import { getTaskCategoryList } from '#/api/workinghour/category';
+import { getSimpleUserList, type SystemUserApi } from '#/api/system/user';
 
 const router = useRouter();
 
@@ -348,6 +365,7 @@ const queryParams = ref({
 const projectMilestones = ref<WorkinghourMilestoneApi.Milestone[]>([]);
 const categoryList = ref<any[]>([]);
 const allTasks = ref<WorkinghourTaskApi.Task[]>([]);
+const userOptions = ref<SystemUserApi.User[]>([]);
 
 const activeCollapseKeys = ref<string[]>([]);
 const loading = ref(false);
@@ -409,21 +427,13 @@ const formModel = ref<WorkinghourTaskApi.Task>({
   title: '',
   description: '',
   deliverables: '',
-  publishMethod: 'order',
+  publishMethod: 'order_xiangmu',
   projectId: undefined,
   taskCategoryId: undefined,
   priority: 'medium',
   estimatedHours: undefined,
   startTime: '',
   endTime: '',
-});
-
-const milestoneLimitDesc = computed(() => {
-  const milestone = projectMilestones.value.find(m => m.id === (formModel.value as any).milestoneId);
-  if (milestone) {
-    return `${toDateStr(milestone.startDate)} 至 ${toDateStr(milestone.endDate)}`;
-  }
-  return '';
 });
 
 /** 将后端返回的时间戳、数组或字符串统一转为 YYYY-MM-DD 格式 */
@@ -537,7 +547,7 @@ function handleAddTask(milestoneId: number) {
     title: '',
     description: '',
     deliverables: '',
-    publishMethod: 'order',
+    publishMethod: 'order_xiangmu',
     projectId: currentProjectId.value!,
     taskCategoryId: categoryList.value[0]?.id,
     priority: 'medium',
@@ -576,6 +586,10 @@ function validateForm(): boolean {
   }
   if (!formModel.value.taskCategoryId) {
     message.warning('请选择任务分类');
+    return false;
+  }
+  if (formModel.value.publishMethod === 'order_xiangmu' && !formModel.value.assigneeId) {
+    message.warning('请选择办理人');
     return false;
   }
   if (!formModel.value.deliverables) {
@@ -666,6 +680,7 @@ async function handleDelete(id: number) {
 
 onMounted(() => {
   loadProjects();
+  loadUsers();
   if (currentProjectId.value) {
     loadData();
   }
@@ -675,6 +690,14 @@ watch(currentProjectId, () => {
   loadProjects();
   loadData();
 });
+
+async function loadUsers() {
+  try {
+    userOptions.value = await getSimpleUserList();
+  } catch {
+    userOptions.value = [];
+  }
+}
 </script>
 
 <style scoped>

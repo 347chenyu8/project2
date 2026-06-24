@@ -211,13 +211,7 @@ const columns = [
 ];
 
 function resolveTaskOwnerId(task: WorkinghourTaskApi.Task) {
-  if (task.publishMethod === 'claim') {
-    return task.claimantId;
-  }
-  if (task.publishMethod === 'active') {
-    return task.assigneeId || task.claimantId || undefined;
-  }
-  return task.assigneeId;
+  return task.ownerId;
 }
 
 const userHoursMap = computed(() => {

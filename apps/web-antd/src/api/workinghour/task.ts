@@ -20,6 +20,10 @@ export namespace WorkinghourTaskApi {
     finalHours?: number;
     assigneeId?: number;
     claimantId?: number;
+    applicantId?: number;
+    ownerId?: number;
+    ownerDeptId?: number;
+    ownerDeptName?: string;
     applicant?: string;
     applyDept?: string;
     applyDeptId?: number;

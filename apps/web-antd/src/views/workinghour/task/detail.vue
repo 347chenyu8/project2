@@ -318,7 +318,7 @@ const form = reactive<WorkinghourTaskApi.Task>({
   description: '',
   deliverables: '',
   result: '',
-  publishMethod: 'order',
+  publishMethod: 'order_xiangmu',
   projectId: undefined,
   taskCategoryId: undefined,
   priority: 'medium',
@@ -333,7 +333,7 @@ const currentActivityKey = ref('');
 
 const editableMap: Record<string, string[]> = {
   estimatedHours: ['办理人填写工作量', '认领并填写工作量', '申请人申请'],
-  rating: ['申请人评价', '负责人评价'],
+  rating: ['项目经理评价', '申请人评价', '负责人评价'],
   result: ['办理人提交结果', '认领人提交结果', '发起人办理'],
 };
 

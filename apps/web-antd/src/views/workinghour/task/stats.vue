@@ -60,7 +60,7 @@
       </a-tab-pane>
 
       <!-- 部门工时统计 -->
-      <a-tab-pane key="dept" :tab="`${deptName}工时统计`">
+      <a-tab-pane key="dept" tab="本部门工时统计">
         <a-row :gutter="16" class="mb-4">
           <a-col :span="8">
             <a-card size="small" class="stat-card dept-card">
@@ -140,8 +140,6 @@ interface DeptUserStat {
 
 const activeTab = ref('personal');
 const loading = ref(false);
-const deptName = ref('本部门');
-const currentDeptName = ref('');
 const currentDeptId = ref<number>();
 const currentUserId = ref<number>();
 const allTasks = ref<WorkinghourTaskApi.Task[]>([]);
@@ -175,20 +173,13 @@ const personalTaskColumns = [
 ];
 
 // 数据过滤逻辑
-const resolvedTasks = computed(() => {
-  return allTasks.value.map(task => ({
-    ...task,
-    ownerId: resolveTaskOwnerId(task)
-  }));
-});
-
 const personalTasks = computed(() => 
-  resolvedTasks.value.filter(t => t.ownerId === currentUserId.value && t.status === 2)
+  allTasks.value.filter(t => t.ownerId === currentUserId.value && t.status === 2)
     .sort((a, b) => formatDateValue(b.endTime).localeCompare(formatDateValue(a.endTime)))
 );
 
 const deptTasks = computed(() =>
-  resolvedTasks.value.filter((item) => item.applyDeptId === currentDeptId.value && item.status === 2)
+  allTasks.value.filter((item) => item.ownerDeptId === currentDeptId.value && item.status === 2)
 );
 
 // 个人汇总
@@ -261,16 +252,6 @@ const rankList = computed(() => {
     }));
 });
 
-function resolveTaskOwnerId(task: WorkinghourTaskApi.Task) {
-  if (task.publishMethod === 'claim') {
-    return task.claimantId;
-  }
-  if (task.publishMethod === 'active') {
-    return task.assigneeId || task.claimantId || undefined;
-  }
-  return task.assigneeId;
-}
-
 function formatDateValue(value: unknown): string {
   if (value === undefined || value === null || value === '') return '';
   if (Array.isArray(value) && value.length >= 3) {
@@ -301,8 +282,6 @@ async function loadBaseData() {
     ]);
     currentUserId.value = profile.id;
     currentDeptId.value = profile.dept?.id;
-    currentDeptName.value = profile.dept?.name || '';
-    deptName.value = currentDeptName.value || deptName.value;
     userMap.value = users.reduce<Record<number, string>>((acc, item) => {
       if (item.id) {
         acc[item.id] = item.nickname || item.username;

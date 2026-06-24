@@ -103,6 +103,7 @@ const popOverVisible: any = ref({
 const returnList = ref([] as any); // 退回节点
 const WORKINGHOUR_PROCESS_KEYS = new Set([
   'workinghour_task_assign',
+  'workinghour_task_assign_xiangmu',
   'workinghour_task_claim',
   'workinghour_task_self',
 ]);

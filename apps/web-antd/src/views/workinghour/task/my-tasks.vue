@@ -82,6 +82,8 @@ async function loadData() {
     const fetcher = activeTab.value === 'apply' ? getMyApplyPage : getMyTodoPage;
     const res = await fetcher(queryParams.value);
     tasks.value = res.list;
+    pagination.value.current = queryParams.value.pageNo;
+    pagination.value.pageSize = queryParams.value.pageSize;
     pagination.value.total = res.total;
   } finally {
     loading.value = false;
@@ -90,6 +92,7 @@ async function loadData() {
 
 function onTabChange() {
   queryParams.value.pageNo = 1;
+  pagination.value.current = 1;
   loadData();
 }
 

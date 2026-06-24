@@ -63,6 +63,8 @@ async function loadData() {
   try {
     const res = await getClaimPage(queryParams.value);
     tasks.value = res.list;
+    pagination.value.current = queryParams.value.pageNo;
+    pagination.value.pageSize = queryParams.value.pageSize;
     pagination.value.total = res.total;
   } finally {
     loading.value = false;
