@@ -1,134 +1,176 @@
 <template>
-  <div class="p-4">
-    <a-card>
-      <template #title>
-        <div class="header-row">
-          <span>{{ pageTitle }}</span>
-          <a-button @click="goBack">返回</a-button>
+  <Page :header="false">
+    <div class="mx-auto max-w-5xl px-4 py-10">
+      <!-- Integrated Header & Actions -->
+      <div class="mb-8 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <a-button shape="circle" @click="goBack" class="flex items-center justify-center border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-sm hover:text-blue-500">
+            <i class="lucide-chevron-left w-5 h-5"></i>
+          </a-button>
+          <div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ pageTitle }}</h1>
+            <p class="text-sm text-gray-500">{{ isEdit ? '更新立项申请详细信息' : '请填写立项申请信息并提交审核' }}</p>
+          </div>
         </div>
-      </template>
+        <div class="flex gap-3">
+          <a-button @click="saveForm" class="rounded-lg px-4 border-gray-300 dark:border-zinc-600">保存草稿</a-button>
+          <a-button type="primary" @click="submitForm" class="rounded-lg px-6 shadow-md shadow-blue-500/20">
+            提交立项
+          </a-button>
+        </div>
+      </div>
 
-      <a-form v-if="formModel" layout="vertical">
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item label="项目编码">
-              <a-input :value="formModel.code" disabled placeholder="保存后自动生成" />
+      <a-card :bordered="false" class="form-main-card shadow-xl dark:bg-zinc-900/50 backdrop-blur-sm border border-white/10 dark:border-zinc-800">
+        <a-form v-if="formModel" layout="vertical" class="modern-form">
+          <!-- 申请信息 -->
+          <div class="form-section">
+            <div class="section-header">
+              <div class="section-icon-rounded bg-blue-500 text-white shadow-sm shadow-blue-500/20"><i class="lucide-user w-4 h-4"></i></div>
+              <span class="section-title-text">申请信息</span>
+            </div>
+            <a-row :gutter="32">
+              <a-col :span="12">
+                <a-form-item label="项目编码">
+                  <a-input :value="formModel.code" disabled placeholder="保存后自动生成" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请人">
+                  <a-input :value="formModel.applicant" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请部门">
+                  <a-input :value="formModel.applyDept" disabled />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="申请时间">
+                  <a-input :value="formModel.applyTime" disabled />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </div>
+
+          <!-- 项目基本概况 -->
+          <div class="form-section mt-12">
+            <div class="section-header">
+              <div class="section-icon-rounded bg-indigo-500 text-white shadow-sm shadow-indigo-500/20"><i class="lucide-layers w-4 h-4"></i></div>
+              <span class="section-title-text">项目概况</span>
+            </div>
+            <a-row :gutter="32">
+              <a-col :span="12">
+                <a-form-item label="项目名称" required>
+                  <a-input v-model:value="formModel.name" placeholder="请输入完整项目名称" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="客户单位" required>
+                  <a-select v-model:value="formModel.customerUnit" placeholder="选择或搜索客户" show-search>
+                    <a-select-option
+                      v-for="opt in customerUnitOptions"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="所属省份" required>
+                  <a-select v-model:value="formModel.province" placeholder="选择项目所在地" show-search>
+                    <a-select-option
+                      v-for="opt in provinceOptions"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="预估金额（万元）" required>
+                  <a-input-number v-model:value="formModel.amount" :min="0" :precision="2" style="width: 100%" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </div>
+
+          <!-- 业务详情 -->
+          <div class="form-section mt-12">
+            <div class="section-header">
+              <div class="section-icon-rounded bg-orange-500 text-white shadow-sm shadow-orange-500/20"><i class="lucide-briefcase w-4 h-4"></i></div>
+              <span class="section-title-text">业务详情</span>
+            </div>
+            <a-row :gutter="32">
+              <a-col :span="8">
+                <a-form-item label="商机类型" required>
+                  <a-select v-model:value="formModel.opportunityType" placeholder="选择类型">
+                    <a-select-option
+                      v-for="opt in opportunityTypeOptions"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item label="业务领域" required>
+                  <a-select v-model:value="formModel.bizType" placeholder="选择领域">
+                    <a-select-option
+                      v-for="opt in businessTypeOptions"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="8">
+                <a-form-item label="交付模式" required>
+                  <a-select v-model:value="formModel.delType" placeholder="选择模式">
+                    <a-select-option
+                      v-for="opt in deliveryTypeOptions"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </a-select-option>
+                  </a-select>
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="预计发标时间">
+                  <a-date-picker v-model:value="expectedBidTimeValue" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item label="主要竞争对手">
+                  <a-input v-model:value="formModel.competitor" placeholder="若有请填写" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </div>
+
+          <!-- 补充说明 -->
+          <div class="form-section mt-12 mb-6">
+            <div class="section-header">
+              <div class="section-icon-rounded bg-emerald-500 text-white shadow-sm shadow-emerald-500/20"><i class="lucide-text-quote w-4 h-4"></i></div>
+              <span class="section-title-text">项目简述</span>
+            </div>
+            <a-form-item label="核心需求与背景说明">
+              <a-textarea v-model:value="formModel.summary" :rows="5" placeholder="请简要描述项目背景、客户核心需求及我方优势..." />
             </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="申请人">
-              <a-input :value="formModel.applicant" disabled />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="申请部门">
-              <a-input :value="formModel.applyDept" disabled />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="申请时间">
-              <a-input :value="formModel.applyTime" disabled />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="项目名称" required>
-              <a-input v-model:value="formModel.name" placeholder="请输入项目名称" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="客户单位" required>
-              <a-select v-model:value="formModel.customerUnit" placeholder="请选择客户单位" show-search>
-                <a-select-option
-                  v-for="opt in customerUnitOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="省份" required>
-              <a-select v-model:value="formModel.province" placeholder="请选择省份" show-search>
-                <a-select-option
-                  v-for="opt in provinceOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="商机类型" required>
-              <a-select v-model:value="formModel.opportunityType" placeholder="请选择商机类型">
-                <a-select-option
-                  v-for="opt in opportunityTypeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="业务类型" required>
-              <a-select v-model:value="formModel.bizType" placeholder="请选择业务类型">
-                <a-select-option
-                  v-for="opt in businessTypeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="交付类型" required>
-              <a-select v-model:value="formModel.delType" placeholder="请选择交付类型">
-                <a-select-option
-                  v-for="opt in deliveryTypeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                >
-                  {{ opt.label }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="预估金额（万元）" required>
-              <a-input-number v-model:value="formModel.amount" :min="0" :precision="2" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="预计发标时间">
-              <a-date-picker v-model:value="expectedBidTimeValue" value-format="YYYY-MM-DD" placeholder="请选择预计发标时间" style="width: 100%" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="竞争对手">
-              <a-input v-model:value="formModel.competitor" placeholder="请输入竞争对手" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item label="项目简述">
-              <a-textarea v-model:value="formModel.summary" :rows="4" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <div class="footer-actions">
-          <a-button @click="goBack">返回</a-button>
-          <a-button @click="saveForm">保存</a-button>
-          <a-button type="primary" @click="submitForm">提交立项</a-button>
-        </div>
-      </a-form>
-    </a-card>
-  </div>
+          </div>
+        </a-form>
+      </a-card>
+    </div>
+  </Page>
 </template>
 
 <script lang="ts" setup>
@@ -154,6 +196,7 @@ import {
   message,
 } from 'ant-design-vue';
 
+import { Page } from '@vben/common-ui';
 import {
   getProjectApproval,
   saveProjectApproval,
@@ -170,7 +213,7 @@ const router = useRouter();
 const userStore = useUserStore();
 
 const approvalId = computed(() => Number(route.query.id));
-const isEdit = computed(() => !Number.isNaN(approvalId.value));
+const isEdit = computed(() => !Number.isNaN(approvalId.value) && approvalId.value > 0);
 const pageTitle = computed(() => (isEdit.value ? '编辑立项申请' : '新增立项申请'));
 
 const formModel = ref<WorkinghourApprovalApi.ProjectApproval | null>(createEmptyForm());
@@ -206,7 +249,7 @@ function toDateStr(value: any): string {
 }
 
 function resolveApplicantName(userInfo: Record<string, any> | null) {
-  return userInfo?.nickname || userInfo?.username || '张三';
+  return userInfo?.nickname || userInfo?.username || '';
 }
 
 function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
@@ -221,7 +264,7 @@ function createEmptyForm(): WorkinghourApprovalApi.ProjectApproval {
     applicant: resolveApplicantName(userInfo),
     applyDept: '',
     applyDeptId: undefined,
-    applyTime: new Date().toLocaleString('sv-SE').replace('T', ' '),
+    applyTime: new Date().toLocaleString('sv-SE').replace('T', ' ').slice(0, 10),
     bizType: '',
     delType: '',
     opportunityType: '',
@@ -320,9 +363,6 @@ function validateForm() {
     !data.bizType ||
     !data.delType ||
     !data.opportunityType ||
-    !data.applicant ||
-    !data.applyDept ||
-    !data.applyDeptId ||
     data.amount === undefined ||
     data.amount === null
   ) {
@@ -360,19 +400,4 @@ function goBack() {
 }
 </script>
 
-<style scoped>
-.p-4 {
-  padding: 1rem;
-}
-.header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.footer-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 20px;
-}
-</style>
+<style scoped src="../styles/form-base.css"></style>

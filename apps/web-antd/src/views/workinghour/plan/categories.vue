@@ -1,121 +1,136 @@
 <template>
-  <div class="p-4">
-    <!-- 未选择项目时的拦截 -->
-    <div v-if="!currentProjectId" class="p-4">
-      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0;">
-        <a-result
-          status="warning"
-          title="请先选择一个项目进行管理"
-          sub-title="项目主计划管理需要在具体的项目上下文中进行，请先选择一个项目。"
-        >
-          <template #extra>
-            <a-space>
-              <a-select v-model:value="tempProjectId" style="width: 300px" placeholder="请选择要管理的项目">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button type="primary" @click="confirmProject">确定</a-button>
-              <a-button @click="goToMyProjects">前往我的项目</a-button>
-            </a-space>
-          </template>
-        </a-result>
-      </a-card>
-    </div>
+  <Page :header="false">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+      <!-- 1. Selection State -->
+      <div v-if="!currentProjectId" class="flex flex-col items-center justify-center min-h-[60vh]">
+        <div class="w-full max-w-md">
+           <div class="text-center mb-8">
+             <div class="w-20 h-20 bg-blue-50 dark:bg-blue-900/20 text-blue-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
+               <i class="lucide-tag w-10 h-10"></i>
+             </div>
+             <h1 class="text-2xl font-black text-gray-900 dark:text-white">配置任务类型</h1>
+             <p class="text-gray-500 mt-2">请先选择一个项目以定义其工时核算的业务边界</p>
+           </div>
+           
+           <a-card :bordered="false" class="shadow-xl rounded-2xl p-4">
+             <div class="flex flex-col gap-4">
+                <a-select
+                  v-model:value="tempProjectId"
+                  size="large"
+                  placeholder="搜索并选择项目..."
+                 
+                  show-search
+                  :filter-option="(input, option) => (option?.label as string).toLowerCase().indexOf(input.toLowerCase()) >= 0"
+                  :options="projectList.map(p => ({ value: p.id, label: p.name }))"
+                />
+                <a-button type="primary" size="large" block @click="confirmProject" class="rounded-xl h-12 font-bold shadow-lg shadow-blue-500/20">
+                  确认进入配置
+                </a-button>
+                <a-button type="link" block @click="goToMyProjects" class="text-gray-400">返回项目列表</a-button>
+             </div>
+           </a-card>
+        </div>
+      </div>
 
-    <!-- 正常页面内容 -->
-    <div v-else>
-      <!-- 项目信息条 -->
-      <a-card class="mb-4 current-project-card" size="small">
-        <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center;">
+      <!-- 2. Management State -->
+      <div v-else>
+        <!-- Integrated Header -->
+        <div class="mb-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <span class="text-secondary">当前管理项目：</span>
-            <span class="font-bold text-lg text-primary">{{ currentProject?.name }}</span>
-            <a-tag color="blue" class="ml-2">{{ currentProject?.code }}</a-tag>
+            <div class="flex items-center gap-3 mb-2">
+              <span class="px-2 py-0.5 bg-blue-500 text-white text-[10px] font-bold uppercase tracking-wider rounded">Category Settings</span>
+              <span class="text-xs font-mono text-gray-400">{{ currentProject?.code }}</span>
+            </div>
+            <h1 class="text-3xl font-black text-gray-900 dark:text-white">{{ currentProject?.name }}</h1>
+            <div class="mt-4 flex items-center gap-4">
+               <a-select
+                v-model:value="switchingProjectId"
+                style="width: 200px"
+                placeholder="切换项目"
+               
+                @change="(v: any) => switchProject(v)"
+                :options="projectList.map(p => ({ value: p.id, label: p.name }))"
+              />
+            </div>
           </div>
-          <div>
-            <a-space>
-              <a-select v-model:value="switchingProjectId" style="width: 250px" placeholder="切换项目" size="small" @change="switchProject">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button size="small" @click="clearContext">清除当前选定</a-button>
-            </a-space>
+          <div class="flex gap-3">
+             <a-button type="primary" size="large" @click="handleAdd" class="rounded-xl px-6 shadow-md shadow-blue-500/20 flex items-center gap-2">
+               <i class="lucide-plus w-5 h-5"></i>
+               <span>新增任务类型</span>
+             </a-button>
           </div>
         </div>
-      </a-card>
 
-      <!-- 操作栏 -->
-      <a-card class="mb-4" size="small">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <h3 class="font-bold text-base m-0">工时任务类型</h3>
-          <a-button type="primary" style="background-color: #52c41a; border-color: #52c41a;" @click="handleAdd">
-            新增任务类型
-          </a-button>
-        </div>
-      </a-card>
-
-      <!-- 类型列表 -->
-      <a-card>
-        <a-table
-          :columns="columns"
-          :data-source="categories"
-          :row-key="record => record.id"
-          :pagination="false"
-        >
-          <template #bodyCell="{ column, record, index }">
-            <template v-if="column.key === 'index'">
-              <span>{{ index + 1 }}</span>
+        <a-card :bordered="false" class="shadow-sm rounded-2xl overflow-hidden border border-gray-100 dark:border-zinc-800">
+          <div class="px-6 py-4 border-b border-gray-50 dark:border-zinc-800 flex justify-between items-center">
+             <h3 class="text-base font-bold text-gray-800 dark:text-gray-200">已定义的任务类型</h3>
+             <span class="text-xs text-gray-400">项目成员在申报工时时可选这些类型</span>
+          </div>
+          <a-table
+            :columns="columns"
+            :data-source="categories"
+            :row-key="record => record.id"
+            :pagination="false"
+            size="middle"
+            class="custom-table"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'index'">
+                <span class="text-xs text-gray-400 font-mono">{{ index + 1 }}</span>
+              </template>
+              <template v-else-if="column.key === 'name'">
+                 <span class="font-bold text-gray-700 dark:text-gray-300">{{ record.name }}</span>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <a-space>
+                  <a-button type="link" size="small" @click="handleEdit(record)" class="text-blue-500 font-medium">编辑</a-button>
+                  <a-popconfirm
+                    title="确定要删除该任务类型吗？"
+                    ok-text="确认"
+                    cancel-text="取消"
+                    @confirm="handleDelete(record.id)"
+                  >
+                    <a-button type="link" size="small" danger>删除</a-button>
+                  </a-popconfirm>
+                </a-space>
+              </template>
             </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-                <a-popconfirm
-                  title="确定要删除该类型吗？"
-                  ok-text="确认"
-                  cancel-text="取消"
-                  @confirm="handleDelete(record.id)"
-                >
-                  <a-button type="link" size="small" style="color: #ff4d4f;">删除</a-button>
-                </a-popconfirm>
-              </a-space>
-            </template>
-          </template>
-        </a-table>
-      </a-card>
+          </a-table>
+        </a-card>
+      </div>
     </div>
 
-    <!-- 类型编辑弹窗 -->
+    <!-- Edit Modal -->
     <a-modal
       v-model:open="modalVisible"
       :title="modalTitle"
       @ok="handleSave"
       @cancel="modalVisible = false"
+      centered
+      class="custom-modal"
     >
-      <a-form layout="vertical" :model="formModel">
+      <a-form layout="vertical" :model="formModel" class="mt-4">
         <a-form-item label="类型名称" required>
-          <a-input v-model:value="formModel.name" placeholder="请输入类型名称（例如：前端开发）" />
+          <a-input v-model:value="formModel.name" placeholder="请输入类型名称（例如：前端开发、文档编写）" />
         </a-form-item>
-        <a-form-item label="类型说明" required>
-          <a-textarea v-model:value="formModel.description" placeholder="请输入类型的工作边界或规范说明说明..." :rows="3" />
+        <a-form-item label="类型描述与规范" required>
+          <a-textarea v-model:value="formModel.description" placeholder="请输入该类型对应的工作边界、产出要求或执行规范说明..." :rows="4" />
         </a-form-item>
       </a-form>
     </a-modal>
-  </div>
+  </Page>
 </template>
 
 <script lang="ts" setup>
+import type { TableColumnType } from 'ant-design-vue';
+
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   Card as ACard,
-  Result as AResult,
   Select as ASelect,
-  SelectOption as ASelectOption,
   Button as AButton,
   Space as ASpace,
-  Tag as ATag,
   Table as ATable,
   Modal as AModal,
   Form as AForm,
@@ -125,6 +140,8 @@ import {
   Popconfirm as APopconfirm,
   message
 } from 'ant-design-vue';
+
+import { Page } from '@vben/common-ui';
 import {
   deleteTaskCategory,
   getTaskCategoryList,
@@ -142,17 +159,17 @@ import {
 
 const router = useRouter();
 
-const tempProjectId = ref<number | undefined>(undefined);
-const switchingProjectId = ref<number | undefined>(undefined);
+const tempProjectId = ref<number>();
+const switchingProjectId = ref<number>();
 const projectList = currentProjectList;
 
 const categories = ref<WorkinghourCategoryApi.TaskCategory[]>([]);
 
-const columns = [
-  { title: '序号', key: 'index', width: 70 },
-  { title: '类型名称', dataIndex: 'name', key: 'name', width: 200 },
-  { title: '类型说明', dataIndex: 'description', key: 'description' },
-  { title: '操作', key: 'action', width: 150 }
+const columns: TableColumnType[] = [
+  { title: '#', key: 'index', width: 60 },
+  { title: '类型名称', dataIndex: 'name', key: 'name', width: 220 },
+  { title: '规范说明', dataIndex: 'description', key: 'description' },
+  { title: '操作', key: 'action', width: 150, fixed: 'right' }
 ];
 
 const modalVisible = ref(false);
@@ -183,7 +200,6 @@ async function confirmProject() {
   if (tempProjectId.value) {
     setCurrentProjectId(tempProjectId.value);
     switchingProjectId.value = tempProjectId.value;
-    message.success('任务类型管理载入成功');
     await loadCategories();
   } else {
     message.warning('请选择一个项目');
@@ -192,14 +208,7 @@ async function confirmProject() {
 
 async function switchProject(val: any) {
   setCurrentProjectId(val);
-  message.success('已切换项目上下文');
   await loadCategories();
-}
-
-function clearContext() {
-  setCurrentProjectId(null);
-  tempProjectId.value = undefined;
-  message.info('已清除选定项目');
 }
 
 function goToMyProjects() {
@@ -225,7 +234,7 @@ function handleEdit(record: any) {
 
 async function handleSave() {
   if (!formModel.value.name || !formModel.value.description) {
-    message.warning('请填写类型名称和说明');
+    message.warning('请填写类型名称和描述');
     return;
   }
   if (!currentProjectId.value) {
@@ -234,14 +243,14 @@ async function handleSave() {
   }
   formModel.value.projectId = currentProjectId.value;
   await saveTaskCategory(formModel.value);
-  message.success('保存任务类型成功');
+  message.success('保存成功');
   modalVisible.value = false;
   await loadCategories();
 }
 
 async function handleDelete(id: number) {
   await deleteTaskCategory(id);
-  message.success('删除任务类型成功');
+  message.success('已删除');
   await loadCategories();
 }
 
@@ -257,25 +266,15 @@ watch(currentProjectId, () => {
 </script>
 
 <style scoped>
-.mb-4 {
-  margin-bottom: 1rem;
+.custom-table :deep(.ant-table-thead > tr > th) {
+  background-color: #f9fafb;
 }
-.ml-2 {
-  margin-left: 0.5rem;
+
+:deep(.dark) .custom-table :deep(.ant-table-thead > tr > th) {
+  background-color: #18181b;
 }
-.m-0 {
-  margin: 0;
-}
-.font-bold {
-  font-weight: 700;
-}
-.text-lg {
-  font-size: 1.125rem;
-}
-.text-secondary {
-  color: var(--ant-color-text-description);
-}
-.current-project-card {
-  background: var(--ant-color-fill-quaternary);
+
+:deep(.ant-card-body) {
+  padding: 0;
 }
 </style>

@@ -1,372 +1,306 @@
 <template>
-  <div class="p-4">
-    <!-- 未选择项目时的拦截 -->
-    <div v-if="!currentProjectId" class="p-4">
-      <a-card class="text-center" style="margin-top: 100px; padding: 40px 0;">
-        <a-result
-          status="warning"
-          title="请先选择一个项目进行管理"
-          sub-title="项目主计划管理需要在具体的项目上下文中进行，请先选择一个项目。"
-        >
-          <template #extra>
-            <a-space>
-              <a-select v-model:value="tempProjectId" style="width: 300px" placeholder="请选择要管理的项目">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button type="primary" @click="confirmProject">确定</a-button>
-              <a-button @click="goToMyProjects">前往我的项目</a-button>
-            </a-space>
-          </template>
-        </a-result>
-      </a-card>
-    </div>
+  <Page :header="false">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+      <!-- 1. Selection State -->
+      <div v-if="!currentProjectId" class="flex flex-col items-center justify-center min-h-[60vh]">
+        <div class="w-full max-w-md">
+           <div class="text-center mb-8">
+             <div class="w-20 h-20 bg-blue-50 dark:bg-blue-900/20 text-blue-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
+               <i class="lucide-list-checks w-10 h-10"></i>
+             </div>
+             <h1 class="text-2xl font-black text-gray-900 dark:text-white">详细任务计划</h1>
+             <p class="text-gray-500 mt-2">在选定项目的里程碑框架下，精细化定义和分配具体任务</p>
+           </div>
+           
+           <a-card :bordered="false" class="shadow-xl rounded-2xl p-4">
+             <div class="flex flex-col gap-4">
+                <a-select
+                  v-model:value="tempProjectId"
+                  size="large"
+                  placeholder="搜索并选择项目..."
+                 
+                  show-search
+                  :filter-option="(input, option) => (option?.label as string).toLowerCase().indexOf(input.toLowerCase()) >= 0"
+                  :options="projectList.map(p => ({ value: p.id, label: p.name }))"
+                />
+                <a-button type="primary" size="large" block @click="confirmProject" class="rounded-xl h-12 font-bold shadow-lg shadow-blue-500/20">
+                  确认进入计划
+                </a-button>
+                <a-button type="link" block @click="goToMyProjects" class="text-gray-400">返回项目列表</a-button>
+             </div>
+           </a-card>
+        </div>
+      </div>
 
-    <!-- 正常页面内容 -->
-    <div v-else>
-      <!-- 项目信息条 -->
-      <a-card class="mb-4 current-project-card" size="small">
-        <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center;">
+      <!-- 2. Management State -->
+      <div v-else>
+        <!-- Integrated Header -->
+        <div class="mb-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <span class="text-secondary">当前管理项目：</span>
-            <span class="font-bold text-lg text-primary">{{ currentProject?.name }}</span>
-            <a-tag color="blue" class="ml-2">{{ currentProject?.code }}</a-tag>
+            <div class="flex items-center gap-3 mb-2">
+              <span class="px-2 py-0.5 bg-blue-500 text-white text-[10px] font-bold uppercase tracking-wider rounded">Detailed Plan</span>
+              <span class="text-xs font-mono text-gray-400">{{ currentProject?.code }}</span>
+            </div>
+            <h1 class="text-3xl font-black text-gray-900 dark:text-white">{{ currentProject?.name }}</h1>
+            <div class="mt-4 flex items-center gap-4">
+               <a-select
+                v-model:value="switchingProjectId"
+                style="width: 200px"
+                placeholder="切换项目"
+               
+                @change="(v: any) => switchProject(v)"
+                :options="projectList.map(p => ({ value: p.id, label: p.name }))"
+              />
+            </div>
           </div>
-          <div>
-            <a-space>
-              <a-select v-model:value="switchingProjectId" style="width: 250px" placeholder="切换项目" size="small" @change="switchProject">
-                <a-select-option v-for="item in projectList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
-              </a-select>
-              <a-button size="small" @click="clearContext">清除当前选定</a-button>
-            </a-space>
+          <div class="flex items-end gap-6">
+             <div class="search-box">
+                <a-input-search
+                  v-model:value="queryParams.name"
+                  placeholder="过滤任务标题..."
+                  allow-clear
+                  @search="handleQuery"
+                  class="custom-search"
+                />
+             </div>
           </div>
         </div>
-      </a-card>
 
-      <!-- 查询区 -->
-      <a-card class="mb-4" size="small">
-        <a-form layout="inline" :model="queryParams">
-          <a-form-item label="任务名称">
-            <a-input v-model:value="queryParams.name" placeholder="搜索任务标题" allow-clear />
-          </a-form-item>
-          <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="handleQuery">过滤</a-button>
-              <a-button @click="resetQuery">重置</a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </a-card>
+        <!-- Milestones Groups -->
+        <div v-if="groupedMilestones.length === 0" class="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-zinc-900/50 rounded-3xl border border-dashed border-gray-200 dark:border-zinc-800">
+           <i class="lucide-alert-circle w-12 h-12 text-gray-300 mb-4"></i>
+           <p class="text-gray-500">暂无里程碑计划，请先在里程碑菜单中进行配置</p>
+           <a-button type="link" @click="router.push('/workinghour/plan/milestone')">前往里程碑管理</a-button>
+        </div>
 
-      <!-- 里程碑计划分组展示 -->
-      <div v-if="groupedMilestones.length === 0" class="text-center p-8 bg-white border rounded">
-        暂无里程碑计划，请先在【里程碑】菜单中配置里程碑！
-      </div>
-
-      <div v-else>
-        <a-collapse v-model:activeKey="activeCollapseKeys" class="mb-4 bg-white">
-          <a-collapse-panel
-            v-for="g in groupedMilestones"
-            :key="String(g.milestone.id)"
-          >
-            <!-- 折叠面板标题（里程碑概要） -->
-            <template #header>
-              <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; padding-right: 20px;">
-                <div>
-                  <span class="font-bold text-base text-primary mr-2">{{ g.milestone.name }}</span>
-                  <a-tag :color="g.milestone.status === '已完成' ? 'green' : (g.milestone.status === '进行中' ? 'blue' : 'default')">
-                    {{ g.milestone.status }}
-                  </a-tag>
-                  <a-tag v-if="(g.milestone.paymentPercent ?? 0) > 0" color="warning" class="ml-1">付款节点 {{ g.milestone.paymentPercent }}%</a-tag>
-                </div>
-                <div class="milestone-meta">
-                  周期：{{ toDateStr(g.milestone.startDate) }} 至 {{ toDateStr(g.milestone.endDate) }}
-                  <a-divider type="vertical" />
-                  任务：<strong>{{ g.tasks.length }}</strong> 项
-                  <a-divider type="vertical" />
-                  <a-button type="primary" size="small" @click.stop="g.milestone.id != null && handleAddTask(g.milestone.id)">
-                    新增任务
-                  </a-button>
-                </div>
-              </div>
-            </template>
-
-            <!-- 任务列表表格 -->
-            <a-table
-              size="small"
-              :columns="columns"
-              :data-source="g.tasks"
-              :row-key="record => record.id"
-              :pagination="false"
+        <div v-else class="flex flex-col gap-6">
+          <a-collapse v-model:activeKey="activeCollapseKeys" ghost class="custom-collapse">
+            <a-collapse-panel
+              v-for="g in groupedMilestones"
+              :key="String(g.milestone.id)"
+              class="milestone-panel shadow-sm bg-white dark:bg-zinc-900 rounded-2xl mb-6 overflow-hidden border border-gray-100 dark:border-zinc-800"
             >
-              <template #bodyCell="{ column, record, index: rIndex }">
-                <template v-if="column.key === 'index'">
-                  <span>{{ rIndex + 1 }}</span>
-                </template>
-                <template v-else-if="column.key === 'title'">
-                  <span>{{ record.title }}</span>
-                </template>
-                <template v-else-if="column.key === 'publishMethod'">
-                  {{ publishMethodOptions.find(o => o.value === record.publishMethod)?.label || record.publishMethod }}
-                </template>
-                <template v-else-if="column.key === 'startTime'">
-                  {{ toDateStr(record.startTime) }}
-                </template>
-                <template v-else-if="column.key === 'endTime'">
-                  {{ toDateStr(record.endTime) }}
-                </template>
-                <template v-else-if="column.key === 'status'">
-                  <a-tag :color="getStatusColor(record.status)">
-                    {{ getStatusLabel(record.status) }}
-                  </a-tag>
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-space v-if="isDraftTask(record.status)">
-                    <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-                    <a-popconfirm title="确定删除吗？" ok-text="是" cancel-text="否" @confirm="handleDelete(record.id)">
-                      <a-button type="link" size="small" style="color: #ff4d4f;">删除</a-button>
-                    </a-popconfirm>
-                  </a-space>
-                  <a-button v-else type="link" size="small" @click="handleView(record)">查看</a-button>
-                </template>
+              <template #header>
+                <div class="flex flex-col md:flex-row md:items-center justify-between w-full pr-4 py-2 gap-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center font-bold">
+                       {{ g.milestone.name.charAt(0) }}
+                    </div>
+                    <div>
+                       <div class="flex items-center gap-2">
+                         <span class="text-lg font-black text-gray-800 dark:text-gray-200">{{ g.milestone.name }}</span>
+                         <a-tag :color="g.milestone.status === '已完成' ? 'green' : (g.milestone.status === '进行中' ? 'blue' : 'default')" class="rounded-full border-none px-3 text-[10px]">
+                           {{ g.milestone.status }}
+                         </a-tag>
+                       </div>
+                       <div class="text-xs text-gray-400 mt-1 font-medium">
+                         周期: {{ toDateStr(g.milestone.startDate) }} ~ {{ toDateStr(g.milestone.endDate) }}
+                       </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-6">
+                    <div class="hidden md:flex gap-4">
+                       <div class="text-center">
+                          <div class="text-[10px] text-gray-400 font-bold uppercase">Tasks</div>
+                          <div class="text-base font-black text-gray-700 dark:text-gray-300">{{ g.tasks.length }}</div>
+                       </div>
+                       <div v-if="(g.milestone.paymentPercent ?? 0) > 0" class="text-center border-l border-gray-100 dark:border-zinc-800 pl-4">
+                          <div class="text-[10px] text-orange-400 font-bold uppercase">Payment</div>
+                          <div class="text-base font-black text-orange-500">{{ g.milestone.paymentPercent }}%</div>
+                       </div>
+                    </div>
+                    <a-button type="primary" size="small" class="rounded-lg px-4" @click.stop="g.milestone.id != null && handleAddTask(g.milestone.id)">
+                      + 新增任务
+                    </a-button>
+                  </div>
+                </div>
               </template>
-            </a-table>
-          </a-collapse-panel>
-        </a-collapse>
+
+              <div class="px-2 pb-2">
+                <a-table
+                  size="small"
+                  :columns="columns"
+                  :data-source="g.tasks"
+                  :row-key="record => record.id"
+                  :pagination="false"
+                  class="custom-table inset-table"
+                >
+                  <template #bodyCell="{ column, record, index: rIndex }">
+                    <template v-if="column.key === 'index'">
+                      <span class="text-xs text-gray-300 font-mono">{{ rIndex + 1 }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'title'">
+                      <span class="font-bold text-gray-700 dark:text-gray-300">{{ record.title }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'publishMethod'">
+                      {{ getPublishMethodLabel(record.publishMethod) }}
+                    </template>
+                    <template v-else-if="column.key === 'startTime'">
+                      {{ toDateStr(record.startTime) }}
+                    </template>
+                    <template v-else-if="column.key === 'endTime'">
+                      {{ toDateStr(record.endTime) }}
+                    </template>
+                    <template v-else-if="column.key === 'status'">
+                      <a-badge :status="record.status === 2 ? 'success' : record.status === 1 ? 'processing' : 'default'" :text="getStatusLabel(record.status)" />
+                    </template>
+                    <template v-else-if="column.key === 'action'">
+                      <a-space>
+                        <a-button v-if="isDraftTask(record.status)" type="link" size="small" @click="handleEdit(record)">编辑</a-button>
+                        <a-button v-else type="link" size="small" @click="handleView(record)" class="text-gray-400">详情</a-button>
+                        <a-popconfirm v-if="isDraftTask(record.status)" title="确定删除吗？" @confirm="handleDelete(record.id)">
+                          <a-button type="link" size="small" danger>删除</a-button>
+                        </a-popconfirm>
+                      </a-space>
+                    </template>
+                  </template>
+                </a-table>
+              </div>
+            </a-collapse-panel>
+          </a-collapse>
+        </div>
       </div>
     </div>
 
-    <!-- 新增/编辑任务弹窗 -->
+    <!-- Task Modal -->
     <a-modal
       v-model:open="modalVisible"
       :title="modalTitle"
       :width="800"
       @cancel="modalVisible = false"
+      centered
+      class="custom-modal"
     >
-      <a-form layout="vertical" :model="formModel">
-        <a-row :gutter="16">
+      <a-form layout="vertical" :model="formModel" class="mt-4">
+        <a-row :gutter="24">
           <a-col :span="12">
             <a-form-item label="任务标题" required>
-              <a-input
-                v-model:value="formModel.title"
-                placeholder="请输入任务标题"
-                :disabled="isFormReadOnly"
-              />
+              <a-input v-model:value="formModel.title" placeholder="输入任务名称" :disabled="isFormReadOnly" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item label="所属里程碑" required>
-              <a-select
-                v-model:value="formModel.milestoneId"
-                placeholder="请选择里程碑"
-                :disabled="isFormReadOnly"
-                @change="onMilestoneSelect"
-              >
-                <a-select-option v-for="m in projectMilestones" :key="m.id" :value="m.id">
-                  {{ m.name }}
-                </a-select-option>
+              <a-select v-model:value="formModel.milestoneId" :disabled="isFormReadOnly" @change="onMilestoneSelect">
+                <a-select-option v-for="m in projectMilestones" :key="m.id" :value="m.id">{{ m.name }}</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-row :gutter="16">
+        <a-row :gutter="24">
           <a-col :span="12">
             <a-form-item label="发布方式" required>
-              <a-select
-                v-model:value="formModel.publishMethod"
-                placeholder="选择发布方式"
-                :disabled="isFormReadOnly"
-              >
-                <a-select-option v-for="opt in publishMethodOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
-                </a-select-option>
+              <a-select v-model:value="formModel.publishMethod" :disabled="isFormReadOnly">
+                <a-select-option v-for="opt in publishMethodOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item label="任务分类" required>
-              <a-select
-                v-model:value="formModel.taskCategoryId"
-                placeholder="请选择分类"
-                :disabled="isFormReadOnly"
-              >
-                <a-select-option v-for="item in categoryList" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </a-select-option>
+              <a-select v-model:value="formModel.taskCategoryId" :disabled="isFormReadOnly">
+                <a-select-option v-for="item in categoryList" :key="item.id" :value="item.id">{{ item.name }}</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-row :gutter="16" v-if="formModel.publishMethod === 'order_xiangmu'">
+        <a-row :gutter="24" v-if="formModel.publishMethod === 'order_xiangmu'">
           <a-col :span="12">
-            <a-form-item label="办理人" required>
-              <a-select
-                v-model:value="formModel.assigneeId"
-                placeholder="请选择办理人"
-                :disabled="isFormReadOnly"
-              >
-                <a-select-option v-for="item in userOptions" :key="item.id" :value="item.id">
-                  {{ item.nickname || item.username }}
-                </a-select-option>
+            <a-form-item label="执行人 (办理人)" required>
+              <a-select v-model:value="formModel.assigneeId" placeholder="选择团队成员" :disabled="isFormReadOnly">
+                <a-select-option v-for="item in userOptions" :key="item.id" :value="item.id">{{ item.nickname || item.username }}</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-row :gutter="16">
+        <a-row :gutter="24">
           <a-col :span="8">
             <a-form-item label="优先级" required>
               <a-select v-model:value="formModel.priority" :disabled="isFormReadOnly">
-                <a-select-option v-for="opt in priorityOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
-                </a-select-option>
+                <a-select-option v-for="opt in priorityOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</a-select-option>
               </a-select>
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="开始时间" required>
-              <a-date-picker
-                v-model:value="formModel.startTime"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-                placeholder="选择开始时间"
-                :disabled="isFormReadOnly"
-              />
+            <a-form-item label="计划开始" required>
+              <a-date-picker v-model:value="formModel.startTime" value-format="YYYY-MM-DD" style="width: 100%" :disabled="isFormReadOnly" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="结束时间" required>
-              <a-date-picker
-                v-model:value="formModel.endTime"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-                placeholder="选择结束时间"
-                :disabled="isFormReadOnly"
-              />
+            <a-form-item label="计划截止" required>
+              <a-date-picker v-model:value="formModel.endTime" value-format="YYYY-MM-DD" style="width: 100%" :disabled="isFormReadOnly" />
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-form-item label="任务描述">
-          <a-textarea
-            v-model:value="formModel.description"
-            placeholder="请输入任务描述说明..."
-            :rows="3"
-            :disabled="isFormReadOnly"
-          />
+        <a-form-item label="任务详细描述">
+          <a-textarea v-model:value="formModel.description" :rows="3" :disabled="isFormReadOnly" />
         </a-form-item>
-        <a-form-item label="交付成果要求" required>
-          <a-textarea
-            v-model:value="formModel.deliverables"
-            placeholder="请输入交付成果要求..."
-            :rows="2"
-            :disabled="isFormReadOnly"
-          />
+        <a-form-item label="交付成果标准 (验收项)" required>
+          <a-textarea v-model:value="formModel.deliverables" :rows="2" :disabled="isFormReadOnly" />
         </a-form-item>
 
-        <a-row :gutter="16" v-if="formModel.publishMethod === 'active'">
+        <a-row :gutter="24" v-if="formModel.publishMethod === 'active'">
           <a-col :span="8">
-            <a-form-item label="预估工时" required>
-              <a-input-number
-                v-model:value="formModel.estimatedHours"
-                :min="0"
-                :step="0.5"
-                style="width:100%"
-                :disabled="isFormReadOnly"
-              />
+            <a-form-item label="预估投入 (h)" required>
+              <a-input-number v-model:value="formModel.estimatedHours" :min="0" :step="0.5" style="width:100%" :disabled="isFormReadOnly" />
             </a-form-item>
           </a-col>
         </a-row>
       </a-form>
       <template #footer>
         <a-space>
-          <a-button v-if="!isFormReadOnly" @click="handleSave" :loading="saving">保存</a-button>
-          <a-button
-            v-if="!isFormReadOnly"
-            type="primary"
-            @click="handleSaveAndSubmit"
-            :loading="submitting"
-          >
-            提交
+          <a-button v-if="!isFormReadOnly" @click="handleSave" :loading="saving">仅保存</a-button>
+          <a-button v-if="!isFormReadOnly" type="primary" @click="handleSaveAndSubmit" :loading="submitting" class="shadow-md">
+            保存并提交
           </a-button>
           <a-button @click="modalVisible = false">{{ isFormReadOnly ? '关闭' : '取消' }}</a-button>
         </a-space>
       </template>
     </a-modal>
-  </div>
+  </Page>
 </template>
 
 <script lang="ts" setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
-  Card as ACard,
-  Result as AResult,
-  Select as ASelect,
-  SelectOption as ASelectOption,
-  Button as AButton,
-  Space as ASpace,
-  Tag as ATag,
-  Table as ATable,
-  Modal as AModal,
-  DatePicker as ADatePicker,
-  Form as AForm,
-  FormItem as AFormItem,
-  Input as AInput,
-  Textarea as ATextarea,
-  InputNumber as AInputNumber,
-  Collapse as ACollapse,
+  Card as ACard, Select as ASelect, SelectOption as ASelectOption,
+  Button as AButton, Space as ASpace, Tag as ATag, Table as ATable,
+  Modal as AModal, DatePicker as ADatePicker, Form as AForm,
+  FormItem as AFormItem, Input as AInput, Textarea as ATextarea,
+  InputNumber as AInputNumber, Collapse as ACollapse,
   CollapsePanel as ACollapsePanel,
-  Divider as ADivider,
-  Popconfirm as APopconfirm,
-  message
+  Popconfirm as APopconfirm, InputSearch as AInputSearch,
+  Badge as ABadge, message
 } from 'ant-design-vue';
+import { Page } from '@vben/common-ui';
 import { getDictOptions } from '@vben/hooks';
 import {
-  currentProjectId,
-  currentProject,
-  currentProjectList,
-  loadCurrentProjectList,
-  setCurrentProjectId
+  currentProjectId, currentProject, currentProjectList,
+  loadCurrentProjectList, setCurrentProjectId
 } from '../utils/context';
 import { getMilestoneList, type WorkinghourMilestoneApi } from '#/api/workinghour/milestone';
 import {
-  createTask,
-  updateTask,
-  submitTask,
-  deleteTask as deleteTaskApi,
-  getTaskPage,
-  type WorkinghourTaskApi
+  createTask, updateTask, submitTask, deleteTask as deleteTaskApi,
+  getTaskPage, type WorkinghourTaskApi
 } from '#/api/workinghour/task';
 import { getTaskCategoryList } from '#/api/workinghour/category';
 import { getSimpleUserList, type SystemUserApi } from '#/api/system/user';
 
 const router = useRouter();
-
-const tempProjectId = ref<number | undefined>(currentProjectId.value || undefined);
-const switchingProjectId = ref<number | undefined>(currentProjectId.value || undefined);
+const tempProjectId = ref<number>();
+const switchingProjectId = ref<number>();
 const projectList = currentProjectList;
-
-// 字典选项
 const publishMethodOptions = getDictOptions('wh_task_publish_type');
 const priorityOptions = getDictOptions('wh_task_priority');
 
-// 过滤参数
-const queryParams = ref({
-  name: '',
-});
-
-// 数据
+const queryParams = ref({ name: '' });
 const projectMilestones = ref<WorkinghourMilestoneApi.Milestone[]>([]);
 const categoryList = ref<any[]>([]);
 const allTasks = ref<WorkinghourTaskApi.Task[]>([]);
 const userOptions = ref<SystemUserApi.User[]>([]);
-
 const activeCollapseKeys = ref<string[]>([]);
 const loading = ref(false);
 const saving = ref(false);
@@ -374,365 +308,87 @@ const submitting = ref(false);
 const modalMode = ref<'create' | 'edit' | 'view'>('create');
 
 const columns = [
-  { title: '序号', key: 'index', width: 70 },
-  { title: '任务编码', dataIndex: 'code', key: 'code' },
-  { title: '任务标题', dataIndex: 'title', key: 'title' },
+  { title: '#', key: 'index', width: 50 },
+  { title: '编号', dataIndex: 'code', key: 'code', width: 120 },
+  { title: '任务标题', dataIndex: 'title', key: 'title', minWidth: 200 },
   { title: '发布方式', dataIndex: 'publishMethod', key: 'publishMethod', width: 100 },
   { title: '开始时间', dataIndex: 'startTime', key: 'startTime', width: 110 },
-  { title: '结束时间', dataIndex: 'endTime', key: 'endTime', width: 110 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 90 },
-  { title: '操作', key: 'action', width: 150 }
+  { title: '截止时间', dataIndex: 'endTime', key: 'endTime', width: 110 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
+  { title: '操作', key: 'action', width: 150, fixed: 'right' as const }
 ];
 
-function getStatusLabel(s?: number) {
-  const v = s ?? -1;
-  return { [-1]: '草稿', 1: '运行中', 2: '已通过', 3: '已拒绝', 4: '已取消' }[v] || String(v);
+function getStatusLabel(s?: number) { const v = s ?? -1; return { [-1]: '草稿', 1: '待办', 2: '完结', 3: '驳回', 4: '取消' }[v] || String(v); }
+function isDraftTask(status?: number | null) { return status === -1 || status === undefined || status === null; }
+function getPublishMethodLabel(value?: string) {
+  return publishMethodOptions.find(item => String(item.value) === String(value))?.label || value || '';
 }
 
-function getStatusColor(s?: number) {
-  const v = s ?? -1;
-  return v === -1 ? 'default' : v === 1 ? 'processing' : v === 2 ? 'green' : 'red';
-}
-
-function isDraftTask(status?: number | null) {
-  return status === -1 || status === undefined || status === null;
-}
-
-// 分组计算属性
 const groupedMilestones = computed(() => {
   if (!currentProjectId.value) return [];
-
   return projectMilestones.value.map(m => {
-    // 过滤任务
     let tasks = allTasks.value.filter(t => (t as any).milestoneId === m.id);
-
-    if (queryParams.value.name) {
-      tasks = tasks.filter(t => t.title.includes(queryParams.value.name));
-    }
-
-    return {
-      milestone: m,
-      tasks: tasks.sort((a, b) =>
-        toDateStr(a.startTime).localeCompare(toDateStr(b.startTime)),
-      )
-    };
+    if (queryParams.value.name) tasks = tasks.filter(t => t.title.includes(queryParams.value.name));
+    return { milestone: m, tasks: tasks.sort((a, b) => toDateStr(a.startTime).localeCompare(toDateStr(b.startTime))) };
   });
 });
 
-// 弹窗表单
 const modalVisible = ref(false);
 const modalTitle = ref('新增任务');
 const isFormReadOnly = computed(() => modalMode.value === 'view');
-const formModel = ref<WorkinghourTaskApi.Task>({
-  title: '',
-  description: '',
-  deliverables: '',
-  publishMethod: 'order_xiangmu',
-  projectId: undefined,
-  taskCategoryId: undefined,
-  priority: 'medium',
-  estimatedHours: undefined,
-  startTime: '',
-  endTime: '',
-});
+const formModel = ref<WorkinghourTaskApi.Task>({ title: '', description: '', deliverables: '', publishMethod: 'order_xiangmu', projectId: undefined, taskCategoryId: undefined, priority: 'medium', estimatedHours: undefined, startTime: '', endTime: '' });
 
-/** 将后端返回的时间戳、数组或字符串统一转为 YYYY-MM-DD 格式 */
 function toDateStr(value: any): string {
-  if (value === undefined || value === null || value === '') return '';
-  if (Array.isArray(value) && value.length >= 3) {
-    const y = String(value[0]).padStart(4, '0');
-    const m = String(value[1]).padStart(2, '0');
-    const d = String(value[2]).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  if (typeof value === 'number') {
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return '';
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-  const str = String(value);
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
-  const num = Number(str);
-  if (!isNaN(num) && num > 1000000000000) {
-    return toDateStr(num);
-  }
+  if (!value) return '';
+  if (Array.isArray(value) && value.length >= 3) return `${String(value[0]).padStart(4, '0')}-${String(value[1]).padStart(2, '0')}-${String(value[2]).padStart(2, '0')}`;
+  if (typeof value === 'number') { const d = new Date(value); if (isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  const str = String(value); if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+  const num = Number(str); if (!isNaN(num) && num > 1000000000000) return toDateStr(num);
   return '';
 }
 
-async function loadProjects() {
-  await loadCurrentProjectList();
-  if (currentProjectId.value) {
-    switchingProjectId.value = currentProjectId.value;
-  }
-}
-
+async function loadProjects() { await loadCurrentProjectList(); if (currentProjectId.value) switchingProjectId.value = currentProjectId.value; }
 async function loadData() {
-  if (currentProjectId.value) {
-    loading.value = true;
-    try {
-      const [milestones, tasksRes, categories] = await Promise.all([
-        getMilestoneList(currentProjectId.value),
-        getTaskPage({ projectId: currentProjectId.value, pageNo: 1, pageSize: 100 }),
-        getTaskCategoryList(currentProjectId.value)
-      ]);
-      projectMilestones.value = milestones;
-      allTasks.value = tasksRes.list;
-      categoryList.value = categories;
-
-      // 默认展开所有折叠面板
-      activeCollapseKeys.value = projectMilestones.value.map(m => String(m.id));
-    } catch (e) {
-      console.error('Failed to load data:', e);
-      message.error('加载数据失败');
-    } finally {
-      loading.value = false;
-    }
-  }
+  if (!currentProjectId.value) return;
+  loading.value = true;
+  try {
+    const [milestones, tasksRes, categories] = await Promise.all([getMilestoneList(currentProjectId.value), getTaskPage({ projectId: currentProjectId.value, pageNo: 1, pageSize: 200 }), getTaskCategoryList(currentProjectId.value)]);
+    projectMilestones.value = milestones; allTasks.value = tasksRes.list; categoryList.value = categories;
+    activeCollapseKeys.value = projectMilestones.value.map(m => String(m.id));
+  } finally { loading.value = false; }
 }
 
-function confirmProject() {
-  if (tempProjectId.value) {
-    setCurrentProjectId(tempProjectId.value);
-    switchingProjectId.value = tempProjectId.value;
-    message.success('详细任务计划载入成功');
-    loadData();
-  } else {
-    message.warning('请选择一个项目');
-  }
-}
+function confirmProject() { if (tempProjectId.value) { setCurrentProjectId(tempProjectId.value); switchingProjectId.value = tempProjectId.value; loadData(); } else { message.warning('请选择一个项目'); } }
+function switchProject(val: any) { setCurrentProjectId(Number(val)); loadData(); }
+function goToMyProjects() { router.push('/workinghour/project/my'); }
+function handleQuery() {}
 
-function switchProject(val: any) {
-  setCurrentProjectId(Number(val));
-  message.success('已切换项目上下文');
-  loadData();
-}
-
-function clearContext() {
-  setCurrentProjectId(null);
-  tempProjectId.value = undefined;
-  message.info('已清除选定项目');
-}
-
-function goToMyProjects() {
-  router.push('/workinghour/project/my');
-}
-
-function handleQuery() {
-  // 自动通过计算属性刷新
-}
-
-function resetQuery() {
-  queryParams.value = {
-    name: '',
-  };
-}
-
-function onMilestoneSelect(mId: any) {
-  const milestone = projectMilestones.value.find(m => m.id === mId);
-  if (milestone) {
-    formModel.value.startTime = toDateStr(milestone.startDate);
-    formModel.value.endTime = toDateStr(milestone.endDate);
-  }
-}
+function onMilestoneSelect(mId: any) { const m = projectMilestones.value.find(i => i.id === mId); if (m) { formModel.value.startTime = toDateStr(m.startDate); formModel.value.endTime = toDateStr(m.endDate); } }
 
 function handleAddTask(milestoneId: number) {
-  modalMode.value = 'create';
-  modalTitle.value = '新增任务';
-  const milestone = projectMilestones.value.find(m => m.id === milestoneId);
-  
-  formModel.value = {
-    title: '',
-    description: '',
-    deliverables: '',
-    publishMethod: 'order_xiangmu',
-    projectId: currentProjectId.value!,
-    taskCategoryId: categoryList.value[0]?.id,
-    priority: 'medium',
-    estimatedHours: 8,
-    startTime: toDateStr(milestone?.startDate) || '',
-    endTime: toDateStr(milestone?.endDate) || '',
-  };
-  (formModel.value as any).milestoneId = milestoneId;
-  modalVisible.value = true;
+  modalMode.value = 'create'; modalTitle.value = '新增任务';
+  const m = projectMilestones.value.find(i => i.id === milestoneId);
+  formModel.value = { title: '', description: '', deliverables: '', publishMethod: 'order_xiangmu', projectId: currentProjectId.value!, taskCategoryId: categoryList.value[0]?.id, priority: 'medium', estimatedHours: 8, startTime: toDateStr(m?.startDate) || '', endTime: toDateStr(m?.endDate) || '' };
+  (formModel.value as any).milestoneId = milestoneId; modalVisible.value = true;
 }
 
-function handleEdit(record: any) {
-  modalMode.value = 'edit';
-  modalTitle.value = '编辑任务';
-  const data = JSON.parse(JSON.stringify(record));
-  data.startTime = toDateStr(data.startTime);
-  data.endTime = toDateStr(data.endTime);
-  formModel.value = data;
-  modalVisible.value = true;
-}
+function handleEdit(record: any) { modalMode.value = 'edit'; modalTitle.value = '编辑任务细节'; const data = JSON.parse(JSON.stringify(record)); data.startTime = toDateStr(data.startTime); data.endTime = toDateStr(data.endTime); formModel.value = data; modalVisible.value = true; }
+function handleView(record: any) { modalMode.value = 'view'; modalTitle.value = '任务详情预览'; const data = JSON.parse(JSON.stringify(record)); data.startTime = toDateStr(data.startTime); data.endTime = toDateStr(data.endTime); formModel.value = data; modalVisible.value = true; }
 
-function handleView(record: any) {
-  modalMode.value = 'view';
-  modalTitle.value = '查看任务';
-  const data = JSON.parse(JSON.stringify(record));
-  data.startTime = toDateStr(data.startTime);
-  data.endTime = toDateStr(data.endTime);
-  formModel.value = data;
-  modalVisible.value = true;
-}
+function validateForm(): boolean { if (!formModel.value.title || !formModel.value.startTime || !formModel.value.endTime) { message.warning('请完整填写时间信息'); return false; } if (formModel.value.publishMethod === 'order_xiangmu' && !formModel.value.assigneeId) { message.warning('请选择办理人'); return false; } return true; }
+async function saveTask() { if (formModel.value.id) { await updateTask(formModel.value); return formModel.value.id; } return createTask(formModel.value); }
+async function handleSave() { if (!validateForm()) return; saving.value = true; try { await saveTask(); message.success('保存成功'); modalVisible.value = false; await loadData(); } finally { saving.value = false; } }
+async function handleSaveAndSubmit() { if (!validateForm()) return; submitting.value = true; try { const id = await saveTask(); await submitTask(id); message.success('提交成功'); modalVisible.value = false; await loadData(); } finally { submitting.value = false; } }
+async function handleDelete(id: number) { try { await deleteTaskApi(id); message.success('删除成功'); loadData(); } catch { message.error('删除失败'); } }
 
-function validateForm(): boolean {
-  if (!formModel.value.title || !formModel.value.startTime || !formModel.value.endTime) {
-    message.warning('请完整填写任务名、开始与结束时间');
-    return false;
-  }
-  if (!formModel.value.taskCategoryId) {
-    message.warning('请选择任务分类');
-    return false;
-  }
-  if (formModel.value.publishMethod === 'order_xiangmu' && !formModel.value.assigneeId) {
-    message.warning('请选择办理人');
-    return false;
-  }
-  if (!formModel.value.deliverables) {
-    message.warning('请输入交付成果要求');
-    return false;
-  }
-  if (formModel.value.publishMethod === 'active' && formModel.value.estimatedHours == null) {
-    message.warning('请输入预估工时');
-    return false;
-  }
-
-  const milestone = projectMilestones.value.find(m => m.id === (formModel.value as any).milestoneId);
-  if (milestone) {
-    const milestoneStart = toDateStr(milestone.startDate);
-    const milestoneEnd = toDateStr(milestone.endDate);
-    const taskStart = new Date(formModel.value.startTime || '');
-    const taskEnd = new Date(formModel.value.endTime || '');
-    const msStart = new Date(milestoneStart);
-    const msEnd = new Date(milestoneEnd);
-
-    if (taskStart > taskEnd) {
-      message.warning('开始时间不能晚于结束时间');
-      return false;
-    }
-
-    if (taskStart < msStart || taskEnd > msEnd) {
-      message.warning(`任务周期必须在里程碑时间范围内：${milestoneStart} 至 ${milestoneEnd}`);
-      return false;
-    }
-  }
-  return true;
-}
-
-async function saveTask() {
-  if (formModel.value.id) {
-    await updateTask(formModel.value);
-    return formModel.value.id;
-  }
-  return createTask(formModel.value);
-}
-
-async function handleSave() {
-  if (!validateForm()) {
-    return;
-  }
-
-  saving.value = true;
-  try {
-    await saveTask();
-    message.success('保存成功');
-    modalVisible.value = false;
-    await loadData();
-  } catch (e) {
-    message.error('保存失败');
-  } finally {
-    saving.value = false;
-  }
-}
-
-async function handleSaveAndSubmit() {
-  if (!validateForm()) {
-    return;
-  }
-
-  submitting.value = true;
-  try {
-    const taskId = await saveTask();
-    await submitTask(taskId);
-    message.success('提交成功');
-    modalVisible.value = false;
-    await loadData();
-  } catch (e) {
-    message.error('提交失败');
-  } finally {
-    submitting.value = false;
-  }
-}
-
-async function handleDelete(id: number) {
-  try {
-    await deleteTaskApi(id);
-    message.success('删除成功');
-    loadData();
-  } catch (e) {
-    message.error('删除失败');
-  }
-}
-
-onMounted(() => {
-  loadProjects();
-  loadUsers();
-  if (currentProjectId.value) {
-    loadData();
-  }
-});
-
-watch(currentProjectId, () => {
-  loadProjects();
-  loadData();
-});
-
-async function loadUsers() {
-  try {
-    userOptions.value = await getSimpleUserList();
-  } catch {
-    userOptions.value = [];
-  }
-}
+onMounted(() => { loadProjects(); loadUsers(); if (currentProjectId.value) loadData(); });
+watch(currentProjectId, () => { loadProjects(); loadData(); });
+async function loadUsers() { try { userOptions.value = await getSimpleUserList(); } catch { userOptions.value = []; } }
 </script>
 
 <style scoped>
-.mb-4 {
-  margin-bottom: 1rem;
-}
-.ml-1 {
-  margin-left: 0.25rem;
-}
-.ml-2 {
-  margin-left: 0.5rem;
-}
-.mr-2 {
-  margin-right: 0.5rem;
-}
-.p-8 {
-  padding: 2rem;
-}
-.font-bold {
-  font-weight: 700;
-}
-.text-secondary {
-  color: var(--ant-color-text-description);
-}
-.text-xs {
-  font-size: 0.75rem;
-}
-.text-base {
-  font-size: 1rem;
-}
-.current-project-card {
-  background: var(--ant-color-fill-quaternary);
-}
-.milestone-meta {
-  font-size: 13px;
-  color: var(--ant-color-text-description);
-}
+.custom-collapse :deep(.ant-collapse-item) { border-bottom: none !important; }
+.milestone-panel :deep(.ant-collapse-header) { padding: 20px !important; }
+.custom-table.inset-table :deep(.ant-table-thead > tr > th) { background-color: #f9fafb; font-size: 11px; color: #9ca3af; }
+:deep(.dark) .custom-table.inset-table :deep(.ant-table-thead > tr > th) { background-color: #18181b; }
 </style>

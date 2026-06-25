@@ -1,0 +1,15 @@
+.status-tag-large {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+:deep(.modern-tabs .ant-tabs-nav) {
+  padding: 0 16px;
+  margin-bottom: 0;
+}
+
+.timeline-empty {
+  text-align: center;
+  color: #999;
+}

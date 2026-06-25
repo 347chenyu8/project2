@@ -1,0 +1,10 @@
+.custom-steps :deep(.ant-steps-item-title) {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+:deep(.ant-card-head-title) {
+  font-weight: 700;
+  font-size: 15px;
+  color: #6b7280;
+}

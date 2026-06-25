@@ -1,128 +1,257 @@
 <template>
-  <div class="p-4">
-    <a-card>
-      <template #title>
-        <div class="header-row">
-          <span>查看立项申请</span>
-          <a-button @click="goBack">返回</a-button>
+  <!-- 嵌入式：BPM 审批详情内嵌，只渲染表单 -->
+  <template v-if="embedded">
+    <a-form v-if="record" layout="vertical" class="modern-form pt-6">
+      <!-- 申请信息 -->
+      <div class="form-section">
+        <div class="section-header">
+          <div class="section-icon-rounded bg-blue-500 text-white shadow-sm shadow-blue-500/20"><i class="lucide-user w-4 h-4"></i></div>
+          <span class="section-title-text">申请信息</span>
         </div>
-      </template>
+        <a-row :gutter="32">
+          <a-col :span="12">
+            <a-form-item label="项目编码">
+              <a-input :value="record.code" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请人">
+              <a-input :value="record.applicant" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请部门">
+              <a-input :value="record.applyDept" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="申请时间">
+              <a-input :value="record.applyTime" disabled />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </div>
 
-      <a-tabs v-model:activeKey="activeTab">
-        <a-tab-pane key="detail" tab="立项详情">
-          <a-form v-if="record" layout="vertical">
-            <a-row :gutter="16">
-              <a-col :span="12">
-                <a-form-item label="项目编码">
-                  <a-input :value="record.code" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="申请人">
-                  <a-input :value="record.applicant" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="申请部门">
-                  <a-input :value="record.applyDept" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="申请时间">
-                  <a-input :value="record.applyTime" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="项目名称">
-                  <a-input :value="record.name" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="客户单位">
-                  <a-select :value="record.customerUnit" disabled>
-                    <a-select-option v-for="item in DICTIONARY.customerUnits" :key="item" :value="item">
-                      {{ item }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="省份">
-                  <a-select :value="record.province" disabled>
-                    <a-select-option v-for="item in DICTIONARY.provinces" :key="item" :value="item">
-                      {{ item }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="商机类型">
-                  <a-select :value="record.opportunityType" disabled>
-                    <a-select-option value="力求">力求</a-select-option>
-                    <a-select-option value="必争">必争</a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="业务类型">
-                  <a-select :value="record.bizType" disabled>
-                    <a-select-option v-for="item in DICTIONARY.businessTypes" :key="item" :value="item">
-                      {{ item }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="交付类型">
-                  <a-select :value="record.delType" disabled>
-                    <a-select-option v-for="item in DICTIONARY.deliveryTypes" :key="item" :value="item">
-                      {{ item }}
-                    </a-select-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="预估金额（万元）">
-                  <a-input-number :value="record.amount" disabled style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="预计发标时间">
-                  <a-input :value="toDateStr(record.expectedBidTime)" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="24">
-                <a-form-item label="竞争对手">
-                  <a-input :value="record.competitor" disabled />
-                </a-form-item>
-              </a-col>
-              <a-col :span="24">
-                <a-form-item label="项目简述">
-                  <a-textarea :value="record.summary" :rows="4" disabled />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-tab-pane>
+      <!-- 项目概况 -->
+      <div class="form-section mt-12">
+        <div class="section-header">
+          <div class="section-icon-rounded bg-indigo-500 text-white shadow-sm shadow-indigo-500/20"><i class="lucide-layers w-4 h-4"></i></div>
+          <span class="section-title-text">项目概况</span>
+        </div>
+        <a-row :gutter="32">
+          <a-col :span="12">
+            <a-form-item label="项目名称">
+              <a-input :value="record.name" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="客户单位">
+              <a-input :value="record.customerUnit" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="所属省份">
+              <a-input :value="record.province" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="预估金额（万元）">
+              <a-input-number :value="record.amount" disabled style="width: 100%" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </div>
 
-        <a-tab-pane key="timeline" tab="审批时间线">
-          <div v-if="activityNodes.length" class="p-4">
-            <a-steps direction="vertical" :current="activityNodes.length - 1">
-              <a-step
-                v-for="node in activityNodes"
-                :key="node.id"
-                :title="node.name"
-                :description="buildNodeDescription(node)"
-              />
-            </a-steps>
+      <!-- 业务详情 -->
+      <div class="form-section mt-12">
+        <div class="section-header">
+          <div class="section-icon-rounded bg-orange-500 text-white shadow-sm shadow-orange-500/20"><i class="lucide-briefcase w-4 h-4"></i></div>
+          <span class="section-title-text">业务详情</span>
+        </div>
+        <a-row :gutter="32">
+          <a-col :span="8">
+            <a-form-item label="商机类型">
+              <a-input :value="record.opportunityType" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="业务领域">
+              <a-input :value="record.bizType" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item label="交付模式">
+              <a-input :value="record.delType" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="预计发标时间">
+              <a-input :value="toDateStr(record.expectedBidTime)" disabled />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="主要竞争对手">
+              <a-input :value="record.competitor" disabled />
+            </a-form-item>
+          </a-col>
+        </a-row>
+      </div>
+
+      <!-- 项目简述 -->
+      <div class="form-section mt-12 mb-6">
+        <div class="section-header">
+          <div class="section-icon-rounded bg-emerald-500 text-white shadow-sm shadow-emerald-500/20"><i class="lucide-text-quote w-4 h-4"></i></div>
+          <span class="section-title-text">项目简述</span>
+        </div>
+        <a-form-item label="核心需求与背景说明">
+          <a-textarea :value="record.summary" :rows="5" disabled />
+        </a-form-item>
+      </div>
+    </a-form>
+  </template>
+
+  <!-- 独立模式：完整页面 -->
+  <Page v-else :header="false">
+    <div class="mx-auto max-w-5xl px-4 py-10">
+      <div class="mb-8 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <a-button shape="circle" @click="goBack" class="flex items-center justify-center border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-sm hover:text-blue-500">
+            <i class="lucide-chevron-left w-5 h-5"></i>
+          </a-button>
+          <div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ record ? record.name : '项目详情' }}</h1>
+            <p class="text-sm text-gray-500">查看项目立项申请详细信息及审批轨迹</p>
           </div>
-          <div v-else class="timeline-empty p-4">
-            暂无审批时间线数据
-          </div>
-        </a-tab-pane>
-      </a-tabs>
-    </a-card>
-  </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <a-tag v-if="record" :color="statusColor(record.status)" class="status-tag-large">{{ statusLabel(record.status) }}</a-tag>
+        </div>
+      </div>
+
+      <a-card :bordered="false" class="form-main-card shadow-xl dark:bg-zinc-900/50 backdrop-blur-sm border border-white/10 dark:border-zinc-800">
+        <a-tabs v-model:activeKey="activeTab" class="modern-tabs">
+          <a-tab-pane key="detail" tab="立项表单">
+            <a-form v-if="record" layout="vertical" class="modern-form pt-6">
+              <div class="form-section">
+                <div class="section-header">
+                  <div class="section-icon-rounded bg-blue-500 text-white shadow-sm shadow-blue-500/20"><i class="lucide-user w-4 h-4"></i></div>
+                  <span class="section-title-text">申请信息</span>
+                </div>
+                <a-row :gutter="32">
+                  <a-col :span="12">
+                    <a-form-item label="项目编码">
+                      <a-input :value="record.code" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="申请人">
+                      <a-input :value="record.applicant" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="申请部门">
+                      <a-input :value="record.applyDept" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="申请时间">
+                      <a-input :value="record.applyTime" disabled />
+                    </a-form-item>
+                  </a-col>
+                </a-row>
+              </div>
+              <div class="form-section mt-12">
+                <div class="section-header">
+                  <div class="section-icon-rounded bg-indigo-500 text-white shadow-sm shadow-indigo-500/20"><i class="lucide-layers w-4 h-4"></i></div>
+                  <span class="section-title-text">项目概况</span>
+                </div>
+                <a-row :gutter="32">
+                  <a-col :span="12">
+                    <a-form-item label="项目名称">
+                      <a-input :value="record.name" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="客户单位">
+                      <a-input :value="record.customerUnit" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="所属省份">
+                      <a-input :value="record.province" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="预估金额（万元）">
+                      <a-input-number :value="record.amount" disabled style="width: 100%" />
+                    </a-form-item>
+                  </a-col>
+                </a-row>
+              </div>
+              <div class="form-section mt-12">
+                <div class="section-header">
+                  <div class="section-icon-rounded bg-orange-500 text-white shadow-sm shadow-orange-500/20"><i class="lucide-briefcase w-4 h-4"></i></div>
+                  <span class="section-title-text">业务详情</span>
+                </div>
+                <a-row :gutter="32">
+                  <a-col :span="8">
+                    <a-form-item label="商机类型">
+                      <a-input :value="record.opportunityType" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="8">
+                    <a-form-item label="业务领域">
+                      <a-input :value="record.bizType" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="8">
+                    <a-form-item label="交付模式">
+                      <a-input :value="record.delType" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="预计发标时间">
+                      <a-input :value="toDateStr(record.expectedBidTime)" disabled />
+                    </a-form-item>
+                  </a-col>
+                  <a-col :span="12">
+                    <a-form-item label="主要竞争对手">
+                      <a-input :value="record.competitor" disabled />
+                    </a-form-item>
+                  </a-col>
+                </a-row>
+              </div>
+              <div class="form-section mt-12 mb-6">
+                <div class="section-header">
+                  <div class="section-icon-rounded bg-emerald-500 text-white shadow-sm shadow-emerald-500/20"><i class="lucide-text-quote w-4 h-4"></i></div>
+                  <span class="section-title-text">项目简述</span>
+                </div>
+                <a-form-item label="核心需求与背景说明">
+                  <a-textarea :value="record.summary" :rows="5" disabled />
+                </a-form-item>
+              </div>
+            </a-form>
+          </a-tab-pane>
+
+          <a-tab-pane key="timeline" tab="审批记录" :disabled="!record?.processInstanceId">
+            <div v-if="activityNodes.length" class="p-8">
+              <a-steps direction="vertical" :current="activityNodes.length - 1" size="small">
+                <a-step
+                  v-for="node in activityNodes"
+                  :key="node.id"
+                  :title="node.name"
+                  :description="buildNodeDescription(node)"
+                />
+              </a-steps>
+            </div>
+            <div v-else class="timeline-empty p-12">
+              <a-empty :description="record?.processInstanceId ? '正在加载审批轨迹...' : '该立项单暂无审批轨迹'" />
+            </div>
+          </a-tab-pane>
+        </a-tabs>
+      </a-card>
+    </div>
+  </Page>
 </template>
 
 <script lang="ts" setup>
@@ -135,33 +264,31 @@ import {
   Button as AButton,
   Card as ACard,
   Col as ACol,
+  Empty as AEmpty,
   Form as AForm,
   FormItem as AFormItem,
   Input as AInput,
   InputNumber as AInputNumber,
   Row as ARow,
-  Select as ASelect,
-  SelectOption as ASelectOption,
-  Space as ASpace,
   Step as AStep,
   Steps as ASteps,
   TabPane as ATabPane,
   Tabs as ATabs,
+  Tag as ATag,
   Textarea as ATextarea,
   message,
 } from 'ant-design-vue';
 
+import { Page } from '@vben/common-ui';
 import { getApprovalDetail } from '#/api/bpm/processInstance';
 import { getProjectApproval, type WorkinghourApprovalApi } from '#/api/workinghour/approval';
 
-import { DICTIONARY } from '../mockData';
-
-const props = defineProps<{ id: string }>();
+const props = defineProps<{ id?: string }>();
 
 const route = useRoute();
 const router = useRouter();
 
-// 嵌入式（BPM 审批详情内嵌）时传 props.id，独立访问时走 route.query.id
+const embedded = computed(() => Boolean(props.id));
 const approvalId = computed(() => Number(props.id || route.query.id));
 
 const activeTab = ref('detail');
@@ -193,15 +320,16 @@ function toDateStr(value: any): string {
 }
 
 async function loadDetail() {
-  if (Number.isNaN(approvalId.value)) return;
+  if (Number.isNaN(approvalId.value) || approvalId.value <= 0) return;
   loading.value = true;
   try {
     record.value = await getProjectApproval(approvalId.value);
-    if (record.value.processInstanceId) {
+    if (record.value && record.value.processInstanceId) {
       const detail = await getApprovalDetail({ processInstanceId: record.value.processInstanceId });
       activityNodes.value = detail.activityNodes || [];
     }
-  } catch {
+  } catch (err) {
+    console.error('Load detail failed:', err);
     message.error('加载立项详情失败');
   } finally {
     loading.value = false;
@@ -216,8 +344,18 @@ function buildNodeDescription(node: BpmProcessInstanceApi.ApprovalNodeInfo) {
   return [users || '待处理', node.startTime || '', node.endTime || ''].filter(Boolean).join(' | ');
 }
 
+function statusColor(s?: number) {
+  const v = s ?? -1;
+  return v === -1 ? 'default' : v === 1 ? 'processing' : v === 2 ? 'green' : 'red';
+}
+
+function statusLabel(s?: number) {
+  const v = s ?? -1;
+  return { [-1]: '未开始', 1: '审批中', 2: '审批通过', 3: '审批驳回', 4: '已取消' }[v] || '未知';
+}
+
 function goBack() {
-  router.push('/workinghour/project/approval');
+  router.back();
 }
 
 onMounted(() => {
@@ -225,17 +363,5 @@ onMounted(() => {
 });
 </script>
 
-<style scoped>
-.p-4 {
-  padding: 1rem;
-}
-.header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.timeline-empty {
-  text-align: center;
-  color: #999;
-}
-</style>
+<style scoped src="../styles/form-base.css"></style>
+<style scoped src="../styles/detail-page.css"></style>

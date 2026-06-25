@@ -1,0 +1,33 @@
+.form-main-card {
+  border-radius: 24px;
+}
+
+.form-section {
+  padding: 0 8px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.section-icon-rounded {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.section-title-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+:deep(.dark) .section-title-text {
+  color: #f9fafb;
+}
